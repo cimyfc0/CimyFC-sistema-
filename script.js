@@ -1,166 +1,242 @@
-/* Cimy FC — versão compartilhada com Supabase
-   1) Coloque a URL e a chave pública (anon/publishable) do seu projeto no bloco abaixo.
-   2) Nunca coloque a service_role/secret key aqui.
-*/
-const SUPABASE_URL = "https://zhnqnpbeftdmukirljfd.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_jlHoedzUoJvOSW66S6vSDA_-8DFBECO";
+/* Cimy FC — Gestão do Time */
 
-const initialPlayers=["Ícaro","Gustavo","Moisés","Iago","Caio","Yuri","Paulo Gabriel"];
-let client=null;
-let data={players:[],records:[],warnings:[],videos:[]};
-let realtimeChannel=null;
-let currentRecordFilter="all";
+const initialPlayers = ["Ícaro", "Gustavo", "Moisés", "Iago", "Caio", "Yuri", "Paulo Gabriel"];
+let data = { players: [], records: [], warnings: [], videos: [] };
+let currentRecordFilter = "all";
 
 function parsePlayer(name){
-  const m=String(name||"").match(/^(.*?)(?:\s*#(\d+))?$/);
-  return {cleanName:m&&m[1]?m[1].trim():name,number:m&&m[2]?m[2]:""};
+  const m = String(name || "").match(/^(.*?)(?:\s*#(\d+))?$/);
+  return { cleanName: m && m[1] ? m[1].trim() : name, number: m && m[2] ? m[2] : "" };
 }
 
-function configured(){
-  return SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("COLE_AQUI") &&
-         SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes("COLE_AQUI");
-}
-function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));}
-function playerName(id){const p=data.players.find(x=>x.id===id);if(!p)return "Jogador removido";const parsed=parsePlayer(p.name);return parsed.number?`${parsed.cleanName} (#${parsed.number})`:parsed.cleanName;}
-function fmtDate(d){if(!d)return "";return new Date(d+"T12:00:00").toLocaleDateString("pt-BR");}
-function setStatus(msg,ok=false){
-  const el=document.getElementById("cloudStatus");
-  if(!el)return;
-  el.textContent=msg;
-  el.className=ok?"cloud-status ok":"cloud-status";
+function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[m]));
 }
 
-async function boot(){
-  if(!configured()){
-    setStatus("Banco online ainda não configurado. Abra o README para concluir a configuração.");
-    data=loadLocalFallback();
-    renderAll();
-    return;
-  }
-  try{
-    const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm");
-    client=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-    const {data:sessionData}=await client.auth.getSession();
-    if(!sessionData.session){showLogin();return;}
-    hideLogin();
-    await loadCloud();
-    subscribeRealtime();
-  }catch(err){
-    console.error(err);
-    setStatus("Não foi possível conectar ao banco. Confira a configuração.");
-    data=loadLocalFallback();
-    renderAll();
+function playerName(id){
+  const p = data.players.find(x => x.id === id);
+  if(!p) return "Jogador removido";
+  const parsed = parsePlayer(p.name);
+  return parsed.number ? `${parsed.cleanName} (#${parsed.number})` : parsed.cleanName;
+}
+
+function fmtDate(d){
+  if(!d) return "";
+  return new Date(d + "T12:00:00").toLocaleDateString("pt-BR");
+}
+
+function setStatus(msg, ok = false){
+  const el = document.getElementById("cloudStatus");
+  if(!el) return;
+  el.textContent = msg;
+  el.className = ok ? "cloud-status ok" : "cloud-status";
+}
+
+/* --- Gerenciamento de Autenticação e Usuários Locais --- */
+
+function getUsers(){
+  try {
+    return JSON.parse(localStorage.getItem("cimyfc_auth_users") || "[]");
+  } catch {
+    return [];
   }
 }
 
-function loadLocalFallback(){
-  try{
-    return JSON.parse(localStorage.getItem("cimyfc_data_v1")||"null")||{
-      players:initialPlayers.map(name=>({id:crypto.randomUUID(),name,createdAt:new Date().toISOString()})),records:[],warnings:[],videos:[]
-    };
-  }catch{return {players:[],records:[],warnings:[],videos:[]};}
+function saveUsers(users){
+  localStorage.setItem("cimyfc_auth_users", JSON.stringify(users));
+}
+
+function getCurrentSession(){
+  try {
+    return JSON.parse(localStorage.getItem("cimyfc_current_session") || "null");
+  } catch {
+    return null;
+  }
+}
+
+function setSession(user){
+  if(user){
+    localStorage.setItem("cimyfc_current_session", JSON.stringify({ email: user.email, loggedAt: new Date().toISOString() }));
+  } else {
+    localStorage.removeItem("cimyfc_current_session");
+  }
 }
 
 function showLogin(){
   document.getElementById("loginPanel").classList.remove("hidden");
   document.getElementById("appContent").classList.add("hidden");
-  setStatus("Faça login para acessar os dados compartilhados.");
+  setStatus("Aguardando login...");
 }
-function hideLogin(){
+
+function hideLogin(email){
   document.getElementById("loginPanel").classList.add("hidden");
   document.getElementById("appContent").classList.remove("hidden");
-  setStatus("Conectado ao banco online",true);
+  setStatus(`Conectado: ${email || "Usuário"}`, true);
 }
 
 async function login(){
-  const email=document.getElementById("loginEmail").value.trim();
-  const password=document.getElementById("loginPassword").value;
-  if(!email||!password)return alert("Digite e-mail e senha.");
-  const {error}=await client.auth.signInWithPassword({email,password});
-  if(error)return alert("Login não realizado: "+error.message);
-  hideLogin(); await loadCloud(); subscribeRealtime();
+  const emailInput = document.getElementById("loginEmail");
+  const passInput = document.getElementById("loginPassword");
+  const email = (emailInput.value || "").trim().toLowerCase();
+  const password = passInput.value || "";
+
+  if(!email || !password){
+    return alert("Digite e-mail e senha.");
+  }
+
+  const users = getUsers();
+  const user = users.find(u => u.email === email);
+
+  if(!user){
+    if(users.length === 0){
+      if(confirm(`Nenhuma conta foi cadastrada ainda.\nDeseja cadastrar "${email}" agora com a senha informada?`)){
+        return signup();
+      }
+      return;
+    }
+    return alert("E-mail não encontrado. Verifique a digitação ou clique em 'Criar conta'.");
+  }
+
+  if(user.password !== password){
+    return alert("Senha incorreta. Tente novamente.");
+  }
+
+  setSession(user);
+  hideLogin(user.email);
+  data = loadLocalData();
+  renderAll();
 }
+
 async function signup(){
-  const email=document.getElementById("loginEmail").value.trim();
-  const password=document.getElementById("loginPassword").value;
-  if(!email||password.length<6)return alert("Digite um e-mail e uma senha com pelo menos 6 caracteres.");
-  const {data:result,error}=await client.auth.signUp({email,password});
-  if(error)return alert("Não foi possível criar a conta: "+error.message);
-  if(!result.session) alert("Conta criada. Confira o e-mail de confirmação e depois faça login.");
-  else {hideLogin();await loadCloud();subscribeRealtime();}
+  const emailInput = document.getElementById("loginEmail");
+  const passInput = document.getElementById("loginPassword");
+  const email = (emailInput.value || "").trim().toLowerCase();
+  const password = passInput.value || "";
+
+  if(!email || !email.includes("@")){
+    return alert("Digite um e-mail válido.");
+  }
+  if(!password || password.length < 6){
+    return alert("A senha deve ter pelo menos 6 caracteres.");
+  }
+
+  const users = getUsers();
+  if(users.some(u => u.email === email)){
+    return alert("Este e-mail já está cadastrado. Digite sua senha e clique em 'Entrar'.");
+  }
+
+  const newUser = {
+    id: crypto.randomUUID(),
+    email: email,
+    password: password,
+    createdAt: new Date().toISOString()
+  };
+
+  users.push(newUser);
+  saveUsers(users);
+
+  setSession(newUser);
+  hideLogin(newUser.email);
+  data = loadLocalData();
+  renderAll();
+  alert(`Conta criada com sucesso!\nVocê já está conectado como: ${email}`);
 }
+
 async function logout(){
-  if(client)await client.auth.signOut();
-  if(realtimeChannel)await client.removeChannel(realtimeChannel);
+  setSession(null);
   showLogin();
 }
 
-async function loadCloud(){
-  const [p,r,w,v]=await Promise.all([
-    client.from("players").select("*").order("created_at"),
-    client.from("records").select("*").order("created_at"),
-    client.from("warnings").select("*").order("date",{ascending:true}),
-    client.from("videos").select("*").order("date",{ascending:true})
-  ]);
-  const firstError=[p,r,w,v].find(x=>x.error);
-  if(firstError)throw firstError.error;
-  data={players:(p.data||[]).map(normalizePlayer),records:(r.data||[]).map(normalizeRecord),warnings:(w.data||[]).map(normalizeWarning),videos:(v.data||[]).map(normalizeVideo)};
-  if(data.players.length===0){
-    const rows=initialPlayers.map(name=>({name}));
-    const {data:inserted,error}=await client.from("players").insert(rows).select("*");
-    if(error)throw error;
-    data.players=(inserted||[]).map(normalizePlayer);
+/* --- Persistência de Dados --- */
+
+function loadLocalData(){
+  try {
+    const stored = JSON.parse(localStorage.getItem("cimyfc_data_v1") || "null");
+    if(stored && Array.isArray(stored.players)){
+      return stored;
+    }
+  } catch(e){
+    console.error("Erro ao carregar dados locais:", e);
+  }
+  return {
+    players: initialPlayers.map(name => ({ id: crypto.randomUUID(), name, createdAt: new Date().toISOString() })),
+    records: [],
+    warnings: [],
+    videos: []
+  };
+}
+
+function persistData(){
+  try {
+    localStorage.setItem("cimyfc_data_v1", JSON.stringify(data));
+  } catch(e){
+    console.error("Erro ao salvar dados locais:", e);
   }
   renderAll();
 }
-function normalizePlayer(x){return {id:x.id,name:x.name,createdAt:x.created_at};}
-function normalizeRecord(x){return {id:x.id,playerId:x.player_id,code:x.code||"",type:x.type||"",desc:x.description||"",date:x.created_at};}
-function normalizeWarning(x){return {id:x.id,playerId:x.player_id,reason:x.reason||"",date:x.date,desc:x.description||""};}
-function normalizeVideo(x){return {id:x.id,title:x.title,date:x.date,time:x.time||"",status:x.status,desc:x.description||""};}
 
-function subscribeRealtime(){
-  if(realtimeChannel)client.removeChannel(realtimeChannel);
-  realtimeChannel=client.channel("cimyfc-data")
-    .on("postgres_changes",{event:"*",schema:"public",table:"players"},loadCloud)
-    .on("postgres_changes",{event:"*",schema:"public",table:"records"},loadCloud)
-    .on("postgres_changes",{event:"*",schema:"public",table:"warnings"},loadCloud)
-    .on("postgres_changes",{event:"*",schema:"public",table:"videos"},loadCloud)
-    .subscribe();
+/* --- Inicialização (Boot) --- */
+
+async function boot(){
+  const session = getCurrentSession();
+  if(!session){
+    showLogin();
+    return;
+  }
+  hideLogin(session.email);
+  data = loadLocalData();
+  renderAll();
 }
+
+/* --- Operações de Jogadores --- */
 
 async function savePlayer(id){
-  const rawName=document.getElementById("fName").value.trim();
-  const num=document.getElementById("fNumber").value.trim();
-  if(!rawName)return alert("Digite o nome do jogador.");
-  const finalName=num ? `${rawName} #${num}` : rawName;
-  const result=id
-    ? await client.from("players").update({name:finalName}).eq("id",id)
-    : await client.from("players").insert({name:finalName});
-  if(result.error)return alert("Erro ao salvar: "+result.error.message);
-  closeModal();await loadCloud();
+  const rawName = document.getElementById("fName").value.trim();
+  const num = document.getElementById("fNumber").value.trim();
+  if(!rawName) return alert("Digite o nome do jogador.");
+  const finalName = num ? `${rawName} #${num}` : rawName;
+
+  if(id){
+    const p = data.players.find(x => x.id === id);
+    if(p) p.name = finalName;
+  } else {
+    data.players.push({
+      id: crypto.randomUUID(),
+      name: finalName,
+      createdAt: new Date().toISOString()
+    });
+  }
+  persistData();
+  closeModal();
 }
+
 async function removePlayer(id){
-  const p=data.players.find(x=>x.id===id); if(!p)return;
+  const p = data.players.find(x => x.id === id);
+  if(!p) return;
   if(confirm(`Remover ${p.name}? Os registros históricos serão mantidos.`)){
-    const {error}=await client.from("players").delete().eq("id",id);
-    if(error)alert("Erro ao remover: "+error.message); else await loadCloud();
+    data.players = data.players.filter(x => x.id !== id);
+    persistData();
   }
 }
+
+/* --- Filtros e Registros do Time --- */
+
 function setRecordFilter(filter, btn){
-  currentRecordFilter=filter;
+  currentRecordFilter = filter;
   if(btn){
-    btn.parentElement.querySelectorAll(".filter-tab").forEach(b=>b.classList.remove("active"));
+    btn.parentElement.querySelectorAll(".filter-tab").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
   }
   renderRecords();
 }
 
 function updateRecordForm(){
-  const cat=document.getElementById("rCategory").value;
-  const container=document.getElementById("rFormFields");
-  const today=new Date().toISOString().slice(0,10);
-  if(cat==="Partida"){
-    container.innerHTML=`
+  const cat = document.getElementById("rCategory").value;
+  const container = document.getElementById("rFormFields");
+  const today = new Date().toISOString().slice(0, 10);
+
+  if(cat === "Partida"){
+    container.innerHTML = `
       <label>Time adversário</label>
       <input id="rOpponent" placeholder="Ex.: Manchester da Vila, Rival FC">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -174,8 +250,8 @@ function updateRecordForm(){
       <label>Destaques / Gols / Escalação</label>
       <textarea id="rDesc" placeholder="Ex.: 2 gols de Ícaro, 1 de Moisés. Jogo pegado no 2º tempo."></textarea>
     `;
-  } else if(cat==="Treino"){
-    container.innerHTML=`
+  } else if(cat === "Treino"){
+    container.innerHTML = `
       <label>Data do treino</label>
       <input id="rDate" type="date" value="${today}">
       <label>Horário</label>
@@ -187,8 +263,8 @@ function updateRecordForm(){
       <label>Observações gerais</label>
       <textarea id="rDesc" placeholder="Orientações e avisos para o treino"></textarea>
     `;
-  } else if(cat==="Evento"){
-    container.innerHTML=`
+  } else if(cat === "Evento"){
+    container.innerHTML = `
       <label>Nome do evento / campeonato</label>
       <input id="rEventName" placeholder="Ex.: Torneio do Bairro, Confraternização">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -201,7 +277,7 @@ function updateRecordForm(){
       <textarea id="rDesc" placeholder="Regulamento, horário de chegada, observações"></textarea>
     `;
   } else {
-    container.innerHTML=`
+    container.innerHTML = `
       <label>Título do aviso</label>
       <input id="rNoticeTitle" placeholder="Ex.: Mudança de data, Uniforme novo">
       <label>Data</label>
@@ -213,7 +289,7 @@ function updateRecordForm(){
 }
 
 function openRecordModal(){
-  modal("Novo registro do time",`
+  modal("Novo registro do time", `
     <label>Categoria do registro</label>
     <select id="rCategory" onchange="updateRecordForm()">
       <option value="Partida">⚽ Partida</option>
@@ -231,92 +307,211 @@ function openRecordModal(){
 }
 
 async function saveRecord(){
-  const cat=document.getElementById("rCategory").value;
-  let code="", details="";
-  if(cat==="Partida"){
-    const opp=document.getElementById("rOpponent").value.trim()||"Adversário";
-    const gus=document.getElementById("rGoalsUs").value||"0";
-    const gth=document.getElementById("rGoalsThem").value||"0";
-    const date=document.getElementById("rDate").value;
-    const loc=document.getElementById("rLocation").value.trim();
-    const desc=document.getElementById("rDesc").value.trim();
-    code=`Cimy FC ${gus} x ${gth} ${opp}`;
-    details=`Data: ${fmtDate(date)}${loc?" | Local: "+loc:""}
-${desc}`;
-  } else if(cat==="Treino"){
-    const date=document.getElementById("rDate").value;
-    const time=document.getElementById("rTime").value;
-    const loc=document.getElementById("rLocation").value.trim();
-    const focus=document.getElementById("rFocus").value.trim();
-    const desc=document.getElementById("rDesc").value.trim();
-    code=focus?`Treino: ${focus}`:"Treino do Cimy FC";
-    details=`Data: ${fmtDate(date)}${time?" às "+time:""}${loc?" | Local: "+loc:""}
-${desc}`;
-  } else if(cat==="Evento"){
-    const evName=document.getElementById("rEventName").value.trim()||"Evento do time";
-    const date=document.getElementById("rDate").value;
-    const time=document.getElementById("rTime").value;
-    const loc=document.getElementById("rLocation").value.trim();
-    const desc=document.getElementById("rDesc").value.trim();
-    code=evName;
-    details=`Data: ${fmtDate(date)}${time?" às "+time:""}${loc?" | Local: "+loc:""}
-${desc}`;
+  const cat = document.getElementById("rCategory").value;
+  let code = "", details = "";
+
+  if(cat === "Partida"){
+    const opp = document.getElementById("rOpponent").value.trim() || "Adversário";
+    const gus = document.getElementById("rGoalsUs").value || "0";
+    const gth = document.getElementById("rGoalsThem").value || "0";
+    const date = document.getElementById("rDate").value;
+    const loc = document.getElementById("rLocation").value.trim();
+    const desc = document.getElementById("rDesc").value.trim();
+    code = `Cimy FC ${gus} x ${gth} ${opp}`;
+    details = `Data: ${fmtDate(date)}${loc ? " | Local: " + loc : ""}\n${desc}`;
+  } else if(cat === "Treino"){
+    const date = document.getElementById("rDate").value;
+    const time = document.getElementById("rTime").value;
+    const loc = document.getElementById("rLocation").value.trim();
+    const focus = document.getElementById("rFocus").value.trim();
+    const desc = document.getElementById("rDesc").value.trim();
+    code = focus ? `Treino: ${focus}` : "Treino do Cimy FC";
+    details = `Data: ${fmtDate(date)}${time ? " às " + time : ""}${loc ? " | Local: " + loc : ""}\n${desc}`;
+  } else if(cat === "Evento"){
+    const evName = document.getElementById("rEventName").value.trim() || "Evento do time";
+    const date = document.getElementById("rDate").value;
+    const time = document.getElementById("rTime").value;
+    const loc = document.getElementById("rLocation").value.trim();
+    const desc = document.getElementById("rDesc").value.trim();
+    code = evName;
+    details = `Data: ${fmtDate(date)}${time ? " às " + time : ""}${loc ? " | Local: " + loc : ""}\n${desc}`;
   } else {
-    const title=document.getElementById("rNoticeTitle").value.trim()||"Aviso do time";
-    const date=document.getElementById("rDate").value;
-    const desc=document.getElementById("rDesc").value.trim();
-    code=title;
-    details=`Data: ${fmtDate(date)}
-${desc}`;
+    const title = document.getElementById("rNoticeTitle").value.trim() || "Aviso do time";
+    const date = document.getElementById("rDate").value;
+    const desc = document.getElementById("rDesc").value.trim();
+    code = title;
+    details = `Data: ${fmtDate(date)}\n${desc}`;
   }
 
-  const row={
-    player_id: data.players[0]?.id || null,
+  const row = {
+    id: crypto.randomUUID(),
+    playerId: data.players[0]?.id || null,
     code: code,
     type: cat,
-    description: details.trim()
+    desc: details.trim(),
+    date: new Date().toISOString()
   };
-  const {error}=await client.from("records").insert(row);
-  if(error)return alert("Erro ao registrar: "+error.message);
-  closeModal();await loadCloud();
-}
-async function deleteRecord(id){if(confirm("Excluir este registro?")){const {error}=await client.from("records").delete().eq("id",id);if(error)alert(error.message);else await loadCloud();}}
-async function saveWarning(){
-  const row={player_id:document.getElementById("wPlayer").value,reason:document.getElementById("wReason").value.trim(),date:document.getElementById("wDate").value,description:document.getElementById("wDesc").value.trim()};
-  const {error}=await client.from("warnings").insert(row);
-  if(error)return alert("Erro ao registrar: "+error.message);
-  closeModal();await loadCloud();
-}
-async function deleteWarning(id){if(confirm("Excluir esta advertência?")){const {error}=await client.from("warnings").delete().eq("id",id);if(error)alert(error.message);else await loadCloud();}}
-async function saveVideo(id){
-  const obj={title:document.getElementById("vTitle").value.trim(),date:document.getElementById("vDate").value,time:document.getElementById("vTime").value,status:document.getElementById("vStatus").value,description:document.getElementById("vDesc").value.trim()};
-  if(!obj.title)return alert("Digite a ideia/título do vídeo.");
-  const result=id?await client.from("videos").update(obj).eq("id",id):await client.from("videos").insert(obj);
-  if(result.error)return alert("Erro ao salvar: "+result.error.message);
-  closeModal();await loadCloud();
-}
-async function deleteVideo(id){if(confirm("Excluir este vídeo?")){const {error}=await client.from("videos").delete().eq("id",id);if(error)alert(error.message);else await loadCloud();}}
 
-function playerOptions(selected=""){return data.players.map(p=>`<option value="${p.id}" ${p.id===selected?"selected":""}>${esc(p.name)}</option>`).join("");}
-function modal(title,body){document.getElementById("modalContent").innerHTML=`<h2>${title}</h2>${body}`;document.getElementById("modal").classList.remove("hidden");}
-function closeModal(){document.getElementById("modal").classList.add("hidden");}
-function openPlayerModal(id=null){
-  const p=id?data.players.find(x=>x.id===id):null;
-  const parsed=p?parsePlayer(p.name):{cleanName:"",number:""};
-  modal(id?"Editar jogador":"Adicionar jogador",`
+  data.records.unshift(row);
+  persistData();
+  closeModal();
+}
+
+async function deleteRecord(id){
+  if(confirm("Excluir este registro?")){
+    data.records = data.records.filter(x => x.id !== id);
+    persistData();
+  }
+}
+
+/* --- Advertências --- */
+
+async function saveWarning(){
+  const pId = document.getElementById("wPlayer").value;
+  const reason = document.getElementById("wReason").value.trim();
+  const date = document.getElementById("wDate").value;
+  const desc = document.getElementById("wDesc").value.trim();
+
+  if(!pId || !reason || !date){
+    return alert("Preencha o jogador, o motivo e a data.");
+  }
+
+  const row = {
+    id: crypto.randomUUID(),
+    playerId: pId,
+    reason: reason,
+    date: date,
+    desc: desc
+  };
+
+  data.warnings.unshift(row);
+  persistData();
+  closeModal();
+}
+
+async function deleteWarning(id){
+  if(confirm("Excluir esta advertência?")){
+    data.warnings = data.warnings.filter(x => x.id !== id);
+    persistData();
+  }
+}
+
+/* --- Vídeos --- */
+
+async function saveVideo(id){
+  const title = document.getElementById("vTitle").value.trim();
+  const date = document.getElementById("vDate").value;
+  const time = document.getElementById("vTime").value;
+  const status = document.getElementById("vStatus").value;
+  const desc = document.getElementById("vDesc").value.trim();
+
+  if(!title) return alert("Digite a ideia/título do vídeo.");
+  if(!date) return alert("Selecione a data do vídeo.");
+
+  if(id){
+    const v = data.videos.find(x => x.id === id);
+    if(v){
+      v.title = title;
+      v.date = date;
+      v.time = time;
+      v.status = status;
+      v.desc = desc;
+    }
+  } else {
+    data.videos.push({
+      id: crypto.randomUUID(),
+      title,
+      date,
+      time,
+      status,
+      desc
+    });
+  }
+  persistData();
+  closeModal();
+}
+
+async function deleteVideo(id){
+  if(confirm("Excluir este vídeo?")){
+    data.videos = data.videos.filter(x => x.id !== id);
+    persistData();
+  }
+}
+
+/* --- Modais e Helpers de UI --- */
+
+function playerOptions(selected = ""){
+  return data.players.map(p => `<option value="${p.id}" ${p.id === selected ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+}
+
+function modal(title, body){
+  document.getElementById("modalContent").innerHTML = `<h2>${title}</h2>${body}`;
+  document.getElementById("modal").classList.remove("hidden");
+}
+
+function closeModal(){
+  document.getElementById("modal").classList.add("hidden");
+}
+
+function openPlayerModal(id = null){
+  const p = id ? data.players.find(x => x.id === id) : null;
+  const parsed = p ? parsePlayer(p.name) : { cleanName: "", number: "" };
+  modal(id ? "Editar jogador" : "Adicionar jogador", `
     <label>Nome do jogador</label>
     <input id="fName" value="${esc(parsed.cleanName)}" placeholder="Ex.: Ícaro">
     <label>Número da camisa (opcional)</label>
     <input id="fNumber" type="number" min="0" max="99" value="${esc(parsed.number)}" placeholder="Ex.: 10">
     <div class="form-actions">
       <button class="secondary" onclick="closeModal()">Cancelar</button>
-      <button class="primary" onclick="savePlayer('${id||""}')">Salvar</button>
+      <button class="primary" onclick="savePlayer('${id || ""}')">Salvar</button>
     </div>
   `);
 }
 
-function openWarningModal(playerId=""){modal("Nova advertência",`<label>Jogador</label><select id="wPlayer">${playerOptions(playerId)}</select><label>Motivo</label><input id="wReason" placeholder="Motivo da advertência"><label>Data</label><input id="wDate" type="date" value="${new Date().toISOString().slice(0,10)}"><label>Observações</label><textarea id="wDesc" placeholder="O que aconteceu?"></textarea><div class="form-actions"><button class="secondary" onclick="closeModal()">Cancelar</button><button class="primary" onclick="saveWarning()">Registrar</button></div>`);}
-function openVideoModal(id=null){const v=id?data.videos.find(x=>x.id===id):null;modal(id?"Editar vídeo":"Agendar vídeo",`<label>Ideia / título</label><input id="vTitle" value="${esc(v?.title||"")}" placeholder="Ex.: Desafio do elenco"><label>Data</label><input id="vDate" type="date" value="${v?.date||new Date().toISOString().slice(0,10)}"><label>Hora (opcional)</label><input id="vTime" type="time" value="${v?.time||""}"><label>Status</label><select id="vStatus"><option ${v?.status==="Planejado"?"selected":""}>Planejado</option><option ${v?.status==="Gravado"?"selected":""}>Gravado</option><option ${v?.status==="Publicado"?"selected":""}>Publicado</option></select><label>Observações</label><textarea id="vDesc" placeholder="Detalhes do vídeo">${esc(v?.desc||"")}</textarea><div class="form-actions"><button class="secondary" onclick="closeModal()">Cancelar</button><button class="primary" onclick="saveVideo('${id||""}')">Salvar</button></div>`);}
+function openWarningModal(playerId = ""){
+  modal("Nova advertência", `
+    <label>Jogador</label>
+    <select id="wPlayer">${playerOptions(playerId)}</select>
+    <label>Motivo</label>
+    <input id="wReason" placeholder="Ex.: Falta sem aviso, Atraso, Indisciplina">
+    <label>Data</label>
+    <input id="wDate" type="date" value="${new Date().toISOString().slice(0, 10)}">
+    <label>Observação / Detalhes</label>
+    <textarea id="wDesc" placeholder="Explique o que aconteceu..."></textarea>
+    <div class="form-actions">
+      <button class="secondary" onclick="closeModal()">Cancelar</button>
+      <button class="primary" onclick="saveWarning()">Salvar</button>
+    </div>
+  `);
+}
+
+function openVideoModal(id = null){
+  const v = id ? data.videos.find(x => x.id === id) : null;
+  modal(id ? "Editar vídeo" : "Agendar vídeo", `
+    <label>Título / Ideia do vídeo</label>
+    <input id="vTitle" value="${esc(v ? v.title : "")}" placeholder="Ex.: Melhores momentos da final">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div><label>Data</label><input id="vDate" type="date" value="${v ? v.date : new Date().toISOString().slice(0, 10)}"></div>
+      <div><label>Horário</label><input id="vTime" type="time" value="${v ? (v.time || "18:00") : "18:00"}"></div>
+    </div>
+    <label>Status</label>
+    <select id="vStatus">
+      <option value="Ideia" ${v && v.status === "Ideia" ? "selected" : ""}>Ideia</option>
+      <option value="Gravando" ${v && v.status === "Gravando" ? "selected" : ""}>Gravando</option>
+      <option value="Editando" ${v && v.status === "Editando" ? "selected" : ""}>Editando</option>
+      <option value="Pronto" ${v && v.status === "Pronto" ? "selected" : ""}>Pronto para postar</option>
+      <option value="Publicado" ${v && v.status === "Publicado" ? "selected" : ""}>Publicado</option>
+    </select>
+    <label>Descrição / Roteiro</label>
+    <textarea id="vDesc" placeholder="Ideia das cenas, músicas, etc.">${esc(v ? v.desc : "")}</textarea>
+    <div class="form-actions">
+      <button class="secondary" onclick="closeModal()">Cancelar</button>
+      <button class="primary" onclick="saveVideo('${id || ""}')">Salvar</button>
+    </div>
+  `);
+}
+
+/* --- Renderização das Telas --- */
 
 function renderRecords(){
   const filtered = currentRecordFilter === "all"
@@ -326,7 +521,7 @@ function renderRecords(){
   const icons = { "Partida": "⚽", "Treino": "🏃", "Evento": "🏆", "Aviso": "📢" };
 
   document.getElementById("recordsList").innerHTML = filtered.length
-    ? [...filtered].reverse().map(r => {
+    ? [...filtered].map(r => {
         const icon = icons[r.type] || "📋";
         const lines = (r.desc || "").split("\n");
         const headerInfo = lines[0] || "";
@@ -352,40 +547,93 @@ function renderRecords(){
 }
 
 function renderAll(){
- document.getElementById("countPlayers").textContent=data.players.length;
- document.getElementById("countIds").textContent=data.records.length;
- document.getElementById("countWarnings").textContent=data.warnings.length;
- document.getElementById("countVideos").textContent=data.videos.length;
+  document.getElementById("countPlayers").textContent = data.players.length;
+  document.getElementById("countIds").textContent = data.records.length;
+  document.getElementById("countWarnings").textContent = data.warnings.length;
+  document.getElementById("countVideos").textContent = data.videos.length;
 
- document.getElementById("playersList").innerHTML=data.players.length?data.players.map(p=>{
-   const ws=data.warnings.filter(w=>w.playerId===p.id).length;
-   const parsed=parsePlayer(p.name);
-   return `<div class="item">
-     <div>
-       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-         ${parsed.number ? `<span style="background:#2e8b57;color:white;font-weight:bold;border-radius:6px;padding:2px 8px;font-size:12px;">#${esc(parsed.number)}</span>` : ""}
-         <h3 style="margin:0;">${esc(parsed.cleanName)}</h3>
-       </div>
-       <span class="tag">${ws} advertência(s)</span>
-     </div>
-     <div class="actions">
-       <button onclick="openWarningModal('${p.id}')">+ Advertência</button>
-       <button onclick="openPlayerModal('${p.id}')">Editar</button>
-       <button class="danger" onclick="removePlayer('${p.id}')">Remover</button>
-     </div>
-   </div>`;
- }).join(""):`<div class="empty">Nenhum jogador cadastrado.</div>`;
+  document.getElementById("playersList").innerHTML = data.players.length ? data.players.map(p => {
+    const ws = data.warnings.filter(w => w.playerId === p.id).length;
+    const parsed = parsePlayer(p.name);
+    return `<div class="item">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          ${parsed.number ? `<span style="background:#2e8b57;color:white;font-weight:bold;border-radius:6px;padding:2px 8px;font-size:12px;">#${esc(parsed.number)}</span>` : ""}
+          <h3 style="margin:0;">${esc(parsed.cleanName)}</h3>
+        </div>
+        <span class="tag">${ws} advertência(s)</span>
+      </div>
+      <div class="actions">
+        <button onclick="openWarningModal('${p.id}')">+ Advertência</button>
+        <button onclick="openPlayerModal('${p.id}')">Editar</button>
+        <button class="danger" onclick="removePlayer('${p.id}')">Remover</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty">Nenhum jogador cadastrado.</div>`;
 
- renderRecords();
+  renderRecords();
 
- document.getElementById("warningsList").innerHTML=data.warnings.length?[...data.warnings].reverse().map(w=>`<div class="item warning"><div><h3>${esc(playerName(w.playerId))}</h3><strong>${esc(w.reason||"Advertência")}</strong><p>${esc(w.desc)}</p><small class="muted">${fmtDate(w.date)}</small></div><div class="actions"><button class="danger" onclick="deleteWarning('${w.id}')">Excluir</button></div></div>`).join(""):`<div class="empty">Nenhuma advertência registrada.</div>`;
- document.getElementById("videosList").innerHTML=data.videos.length?[...data.videos].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(v=>{const past=v.status!=="Publicado"&&new Date(v.date+"T"+(v.time||"23:59"))<new Date();return `<div class="item ${past?"overdue":""} ${v.status==="Publicado"?"done":""}"><div><h3>${esc(v.title)}</h3><span class="tag">${esc(v.status)}</span><p>${fmtDate(v.date)} ${v.time?"às "+v.time:""}</p><p>${esc(v.desc)}</p></div><div class="actions"><button onclick="openVideoModal('${v.id}')">Editar</button><button class="danger" onclick="deleteVideo('${v.id}')">Excluir</button></div></div>`;}).join(""):`<div class="empty">Nenhum vídeo agendado.</div>`;
+  document.getElementById("warningsList").innerHTML = data.warnings.length ? [...data.warnings].map(w => `
+    <div class="item warning">
+      <div>
+        <h3>${esc(playerName(w.playerId))}</h3>
+        <strong>${esc(w.reason || "Advertência")}</strong>
+        <p>${esc(w.desc)}</p>
+        <small class="muted">${fmtDate(w.date)}</small>
+      </div>
+      <div class="actions">
+        <button class="danger" onclick="deleteWarning('${w.id}')">Excluir</button>
+      </div>
+    </div>
+  `).join("") : `<div class="empty">Nenhuma advertência registrada.</div>`;
+
+  document.getElementById("videosList").innerHTML = data.videos.length ? [...data.videos].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map(v => {
+    const past = v.status !== "Publicado" && new Date(v.date + "T" + (v.time || "23:59")) < new Date();
+    return `
+      <div class="item ${past ? "overdue" : ""} ${v.status === "Publicado" ? "done" : ""}">
+        <div>
+          <h3>${esc(v.title)}</h3>
+          <span class="tag">${esc(v.status)}</span>
+          <p>${fmtDate(v.date)} ${v.time ? "às " + v.time : ""}</p>
+          <p>${esc(v.desc)}</p>
+        </div>
+        <div class="actions">
+          <button onclick="openVideoModal('${v.id}')">Editar</button>
+          <button class="danger" onclick="deleteVideo('${v.id}')">Excluir</button>
+        </div>
+      </div>
+    `;
+  }).join("") : `<div class="empty">Nenhum vídeo agendado.</div>`;
 }
 
-document.querySelectorAll(".tabs .tab").forEach(btn=>btn.onclick=()=>{document.querySelectorAll(".tabs .tab, .tab-content").forEach(x=>x.classList.remove("active"));btn.classList.add("active");const target=document.getElementById(btn.dataset.tab);if(target)target.classList.add("active");});
-document.getElementById("modal").onclick=e=>{if(e.target.id==="modal")closeModal()};
-document.getElementById("loginBtn").onclick=login;
-document.getElementById("signupBtn").onclick=signup;
-document.getElementById("logoutBtn").onclick=logout;
-document.getElementById("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="cimyfc-backup.json";a.click();URL.revokeObjectURL(a.href);};
+/* --- Eventos Globais --- */
+
+document.querySelectorAll(".tabs .tab").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll(".tabs .tab, .tab-content").forEach(x => x.classList.remove("active"));
+  btn.classList.add("active");
+  const target = document.getElementById(btn.dataset.tab);
+  if(target) target.classList.add("active");
+});
+
+document.getElementById("modal").onclick = e => {
+  if(e.target.id === "modal") closeModal();
+};
+
+document.getElementById("loginBtn").onclick = login;
+document.getElementById("signupBtn").onclick = signup;
+document.getElementById("logoutBtn").onclick = logout;
+
+document.getElementById("loginPassword").addEventListener("keydown", e => {
+  if(e.key === "Enter") login();
+});
+
+document.getElementById("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "cimyfc-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
 boot();
