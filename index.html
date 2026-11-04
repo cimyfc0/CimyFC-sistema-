@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cimy FC — Gestão do Time</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>⚽ Cimy FC</h1>
+      <p>Sistema de gestão do time</p>
+    </div>
+    <div class="header-actions"><span id="cloudStatus" class="cloud-status">Conectando...</span><button id="logoutBtn" class="secondary">Sair</button><button id="exportBtn" class="secondary">Exportar dados</button></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="dashboard">Início</button>
+    <button class="tab" data-tab="players">Jogadores</button>
+    <button class="tab" data-tab="ids">Registros do Time</button>
+    <button class="tab" data-tab="warnings">Advertências</button>
+    <button class="tab" data-tab="videos">Vídeos</button>
+  </nav>
+
+  <section id="loginPanel" class="login-panel hidden">
+    <div class="panel">
+      <h2>Acesso ao Cimy FC</h2>
+      <p>Entre com sua conta para usar os dados compartilhados.</p>
+      <label>E-mail</label><input id="loginEmail" type="email" placeholder="seuemail@exemplo.com" autocomplete="email">
+      <label>Senha</label><input id="loginPassword" type="password" placeholder="Mínimo de 6 caracteres" autocomplete="current-password">
+      <div class="form-actions"><button id="loginBtn" class="primary">Entrar</button><button id="signupBtn" class="secondary">Criar conta</button></div>
+    </div>
+  </section>
+
+  <main id="appContent">
+    <section id="dashboard" class="tab-content active">
+      <h2>Painel</h2>
+      <div class="cards">
+        <div class="card"><span id="countPlayers">0</span><small>Jogadores</small></div>
+        <div class="card"><span id="countIds">0</span><small>Registros do Time</small></div>
+        <div class="card"><span id="countWarnings">0</span><small>Advertências</small></div>
+        <div class="card"><span id="countVideos">0</span><small>Vídeos agendados</small></div>
+      </div>
+      <div class="panel">
+        <h3>Como usar</h3>
+        <p>Cadastre os jogadores, registre ocorrências/IDs, coloque advertências na ficha de cada jogador e agende as ideias de vídeos.</p>
+        <p><strong>Os dados ficam salvos online.</strong> Assim, quem entrar com uma conta poderá ver as mesmas informações.</p>
+      </div>
+    </section>
+
+    <section id="players" class="tab-content">
+      <div class="section-head">
+        <h2>Jogadores</h2>
+        <button class="primary" onclick="openPlayerModal()">+ Adicionar jogador</button>
+      </div>
+      <div id="playersList" class="list"></div>
+    </section>
+
+    <section id="ids" class="tab-content">
+      <div class="section-head">
+        <h2>Registros do Time</h2>
+        <button class="primary" onclick="openRecordModal()">+ Novo registro</button>
+      </div>
+      <div class="filters" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+        <button class="filter-tab active" onclick="setRecordFilter('all', this)">Todos</button>
+        <button class="filter-tab" onclick="setRecordFilter('Partida', this)">⚽ Partidas</button>
+        <button class="filter-tab" onclick="setRecordFilter('Treino', this)">🏃 Treinos</button>
+        <button class="filter-tab" onclick="setRecordFilter('Evento', this)">🏆 Eventos</button>
+        <button class="filter-tab" onclick="setRecordFilter('Aviso', this)">📢 Avisos</button>
+      </div>
+      <div id="recordsList" class="list"></div>
+    </section>
+
+    <section id="warnings" class="tab-content">
+      <div class="section-head">
+        <h2>Advertências</h2>
+        <button class="primary" onclick="openWarningModal()">+ Nova advertência</button>
+      </div>
+      <div id="warningsList" class="list"></div>
+    </section>
+
+    <section id="videos" class="tab-content">
+      <div class="section-head">
+        <h2>Agenda de vídeos</h2>
+        <button class="primary" onclick="openVideoModal()">+ Agendar vídeo</button>
+      </div>
+      <div id="videosList" class="list"></div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <button class="close" onclick="closeModal()">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <input type="file" id="importFile" accept=".json" hidden>
+  <script src="script.js"></script>
+</body>
+</html>
