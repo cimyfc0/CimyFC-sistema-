@@ -381,6 +381,7 @@ async function saveWarning(){
     playerId: pId,
     reason: reason,
     date: date,
+    postedAt: new Date().toISOString(),
     desc: desc
   };
 
@@ -546,6 +547,775 @@ function renderRecords(){
     : `<div class="empty">Nenhum registro encontrado nesta categoria.</div>`;
 }
 
+function buildPlayerReport(playerId){
+  const player = data.players.find(p => p.id === playerId);
+  if(!player) return null;
+  const parsed = parsePlayer(player.name);
+  const warnings = data.warnings
+    .filter(w => w.playerId === playerId)
+    .sort((a, b) => new Date(b.postedAt || b.date) - new Date(a.postedAt || a.date));
+  const records = data.records
+    .filter(r => r.playerId === playerId)
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const postedLabel = value => {
+    const d = value ? new Date(value) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Data não registrada";
+  };
+  const reportLines = [
+    "RELATÓRIO INDIVIDUAL — CIMY FC",
+    `Jogador: ${parsed.cleanName}${parsed.number ? ` (#${parsed.number})` : ""}`,
+    `Gerado em: ${postedLabel(new Date().toISOString())}`,
+    "",
+    `ADVERTÊNCIAS (${warnings.length})`,
+    ...(warnings.length ? warnings.flatMap((w, i) => [
+      `${i + 1}. ${w.reason || "Advertência"}`,
+      `   Registrada em: ${postedLabel(w.postedAt || w.date)}`,
+      ...(w.date ? [`   Data do ocorrido: ${fmtDate(w.date)}`] : []),
+      ...(w.desc ? [`   Detalhes: ${w.desc}`] : []),
+      ""
+    ]) : ["Nenhuma advertência registrada.", ""]),
+    `REGISTROS DO TIME (${records.length})`,
+    ...(records.length ? records.flatMap((r, i) => [
+      `${i + 1}. ${r.type || "Registro"}: ${r.code || "Sem título"}`,
+      `   Publicado em: ${postedLabel(r.date)}`,
+      ...(r.desc ? [`   Detalhes: ${r.desc}`] : []),
+      ""
+    ]) : ["Nenhum registro individual vinculado a este jogador."]),
+    "",
+    "Este relatório contém somente informações esportivas e advertências vinculadas ao jogador."
+  ];
+  return { playerName: parsed.cleanName, text: reportLines.join("\n"), warnings, records };
+}
+
+async function sharePlayerReport(playerId){
+  const report = buildPlayerReport(playerId);
+  if(!report) return alert("Não foi possível gerar o relatório do jogador.");
+  const fileName = `relatorio-${report.playerName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "jogador"}.txt`;
+  const blob = new Blob([report.text], {type: "text/plain;charset=utf-8"});
+  const file = new File([blob], fileName, {type: "text/plain"});
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    try {
+      await navigator.share({title: `Relatório — ${report.playerName}`, text: `Relatório individual de ${report.playerName}`, files:[file]});
+      return;
+    } catch(error) {
+      if(error.name === "AbortError") return;
+      console.warn("Compartilhamento de arquivo indisponível:", error);
+    }
+  } else if(navigator.share){
+    try {
+      await navigator.share({title: `Relatório — ${report.playerName}`, text: report.text});
+      return;
+    } catch(error) {
+      if(error.name === "AbortError") return;
+      console.warn("Compartilhamento indisponível:", error);
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+  alert("Relatório salvo como arquivo de texto.");
+}
+
+
+/* =========================================================================
+   SISTEMA DE RELATÓRIO DO ATLETA COM 5 DECORAÇÕES ECOLÓGICAS (MEIO AMBIENTE)
+   ========================================================================= */
+
+const ECO_THEMES = [
+  {
+    id: "floresta",
+    name: "Floresta Viva & Amazônia",
+    badge: "🌿 ECO TEMA 1: FLORESTA VIVA",
+    slogan: "Preservação das Matas e Biodiversidade",
+    bg1: "#061a0c",
+    bg2: "#0f3d1b",
+    cardBg: "rgba(8, 28, 14, 0.92)",
+    accent: "#4ade80",
+    accentLight: "#86efac",
+    border: "#22c55e",
+    textMuted: "#a3b899",
+    drawDecorations: function(ctx, w, h) {
+      // Desenha folhas tropicais e ramagens nos cantos
+      ctx.save();
+      ctx.fillStyle = "rgba(34, 197, 94, 0.15)";
+      // Folha grande canto sup esquerdo
+      drawLeaf(ctx, 40, 40, 160, 90, 0.7);
+      drawLeaf(ctx, 120, 20, 130, 70, 1.1);
+      drawLeaf(ctx, 10, 110, 120, 60, 0.3);
+      // Folha grande canto inf direito
+      drawLeaf(ctx, w - 60, h - 60, 180, 100, -2.4);
+      drawLeaf(ctx, w - 140, h - 30, 140, 75, -2.1);
+      drawLeaf(ctx, w - 30, h - 130, 130, 65, -2.8);
+      // Vinhas sutis nas laterais
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.25)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(30, 250);
+      ctx.bezierCurveTo(60, 400, 10, 600, 40, 800);
+      ctx.bezierCurveTo(60, 1000, 20, 1150, 40, 1300);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(w - 30, 250);
+      ctx.bezierCurveTo(w - 60, 400, w - 10, 600, w - 40, 800);
+      ctx.bezierCurveTo(w - 60, 1000, w - 20, 1150, w - 40, 1300);
+      ctx.stroke();
+      ctx.restore();
+    }
+  },
+  {
+    id: "aguas",
+    name: "Preservação das Águas & Rios",
+    badge: "💧 ECO TEMA 2: ÁGUAS LIMPAS",
+    slogan: "Cuidando das Nascentes e Rios",
+    bg1: "#02201c",
+    bg2: "#075985",
+    cardBg: "rgba(3, 37, 36, 0.92)",
+    accent: "#38bdf8",
+    accentLight: "#7dd3fc",
+    border: "#0ea5e9",
+    textMuted: "#94a3b8",
+    drawDecorations: function(ctx, w, h) {
+      // Ondas e fluxos de água estilizados
+      ctx.save();
+      // Ondas superiores
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 80 + i * 28);
+        ctx.bezierCurveTo(w * 0.25, 40 + i * 28, w * 0.75, 120 + i * 28, w, 80 + i * 28);
+        ctx.stroke();
+      }
+      // Ondas inferiores
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.25)";
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, h - 140 + i * 25);
+        ctx.bezierCurveTo(w * 0.35, h - 90 + i * 25, w * 0.65, h - 170 + i * 25, w, h - 120 + i * 25);
+        ctx.stroke();
+      }
+      // Gotas d'água ecológicas decorativas
+      drawWaterDrop(ctx, 100, 180, 22, "#38bdf8");
+      drawWaterDrop(ctx, w - 100, 180, 20, "#2dd4bf");
+      drawWaterDrop(ctx, 80, h - 220, 24, "#2dd4bf");
+      drawWaterDrop(ctx, w - 90, h - 220, 26, "#38bdf8");
+      ctx.restore();
+    }
+  },
+  {
+    id: "solar",
+    name: "Sol, Terra & Energia Limpa",
+    badge: "☀️ ECO TEMA 3: TERRA & SOL",
+    slogan: "Sustentabilidade e Energia Renovável",
+    bg1: "#1c180a",
+    bg2: "#3f2e08",
+    cardBg: "rgba(28, 22, 10, 0.92)",
+    accent: "#facc15",
+    accentLight: "#fef08a",
+    border: "#eab308",
+    textMuted: "#d6d3d1",
+    drawDecorations: function(ctx, w, h) {
+      // Raios solares suaves partindo do topo
+      ctx.save();
+      const grad = ctx.createRadialGradient(w / 2, 0, 50, w / 2, 0, 700);
+      grad.addColorStop(0, "rgba(250, 204, 21, 0.25)");
+      grad.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(w / 2, 0, 700, 0, Math.PI);
+      ctx.fill();
+
+      // Raios geométricos de energia solar
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.12)";
+      ctx.lineWidth = 3;
+      for (let angle = 0.2; angle < Math.PI - 0.2; angle += 0.25) {
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 0);
+        ctx.lineTo(w / 2 + Math.cos(angle) * 750, Math.sin(angle) * 750);
+        ctx.stroke();
+      }
+
+      // Brotos e germinações na base
+      drawSprout(ctx, 120, h - 70, 50, "#4ade80");
+      drawSprout(ctx, w - 120, h - 70, 50, "#facc15");
+      ctx.restore();
+    }
+  },
+  {
+    id: "ecocampeao",
+    name: "Eco Campeão & Futuro Verde",
+    badge: "🏆 ECO TEMA 4: CAMPEÃO DO FUTURO",
+    slogan: "Atitude Esportiva e Consciência Ecológica",
+    bg1: "#031c15",
+    bg2: "#064e3b",
+    cardBg: "rgba(4, 34, 26, 0.92)",
+    accent: "#10b981",
+    accentLight: "#6ee7b7",
+    border: "#059669",
+    textMuted: "#a7f3d0",
+    drawDecorations: function(ctx, w, h) {
+      // Brasão / Laurel esportivo verde e linhas de velocidade sustentável
+      ctx.save();
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.3)";
+      ctx.lineWidth = 3;
+      // Cantos tecnológicos eco
+      drawEcoCorners(ctx, 35, 35, w - 70, h - 70, 40);
+      // Faixas diagonais dinâmicas de energia verde
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w - 180 + i * 25, 0);
+        ctx.lineTo(w, 180 - i * 25);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, h - 180 + i * 25);
+        ctx.lineTo(180 - i * 25, h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  },
+  {
+    id: "raizes",
+    name: "Raízes & Biodiversidade",
+    badge: "🌱 ECO TEMA 5: RAÍZES DA TERRA",
+    slogan: "Força, Tradição e Respeito à Natureza",
+    bg1: "#141812",
+    bg2: "#2d381c",
+    cardBg: "rgba(22, 26, 18, 0.92)",
+    accent: "#a3e635",
+    accentLight: "#bef264",
+    border: "#84cc16",
+    textMuted: "#cbd5e1",
+    drawDecorations: function(ctx, w, h) {
+      // Raízes e ramos entrelaçados
+      ctx.save();
+      ctx.strokeStyle = "rgba(163, 230, 53, 0.22)";
+      ctx.lineWidth = 4;
+      // Raízes inferiores
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h);
+      ctx.quadraticCurveTo(w * 0.3, h - 120, 60, h - 40);
+      ctx.moveTo(w / 2, h);
+      ctx.quadraticCurveTo(w * 0.7, h - 120, w - 60, h - 40);
+      ctx.moveTo(w / 2, h);
+      ctx.quadraticCurveTo(w * 0.45, h - 160, 180, h - 20);
+      ctx.moveTo(w / 2, h);
+      ctx.quadraticCurveTo(w * 0.55, h - 160, w - 180, h - 20);
+      ctx.stroke();
+
+      // Ramos folhosos subindo nas laterais
+      for (let y = 300; y < h - 200; y += 180) {
+        drawLeaf(ctx, 35, y, 55, 30, 0.5);
+        drawLeaf(ctx, w - 35, y + 60, 55, 30, 2.6);
+      }
+      ctx.restore();
+    }
+  }
+];
+
+// Funções auxiliares de desenho vetorial no canvas
+function drawLeaf(ctx, x, y, len, width, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(len * 0.35, -width, len * 0.85, -width * 0.5, len, 0);
+  ctx.bezierCurveTo(len * 0.85, width * 0.5, len * 0.35, width, 0, 0);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.15)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(len * 0.9, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWaterDrop(ctx, x, y, radius, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.35;
+  ctx.beginPath();
+  ctx.arc(x, y + radius * 0.3, radius, 0, Math.PI);
+  ctx.quadraticCurveTo(x + radius, y, x, y - radius * 1.5);
+  ctx.quadraticCurveTo(x - radius, y, x - radius, y + radius * 0.3);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSprout(ctx, x, y, size, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.4;
+  drawLeaf(ctx, x, y, size, size * 0.45, -0.6);
+  drawLeaf(ctx, x, y, size, size * 0.45, -2.5);
+  ctx.restore();
+}
+
+function drawEcoCorners(ctx, x, y, w, h, len) {
+  ctx.beginPath();
+  // Top left
+  ctx.moveTo(x, y + len); ctx.lineTo(x, y); ctx.lineTo(x + len, y);
+  // Top right
+  ctx.moveTo(x + w - len, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + len);
+  // Bottom left
+  ctx.moveTo(x, y + h - len); ctx.lineTo(x, y + h); ctx.lineTo(x + len, y + h);
+  // Bottom right
+  ctx.moveTo(x + w - len, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - len);
+  ctx.stroke();
+}
+
+function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
+  const words = String(text || "").split(' ');
+  let line = '';
+  let curY = y;
+  let linesCount = 0;
+  for (let n = 0; n < words.length; n++) {
+    const testLine = line + words[n] + ' ';
+    const metrics = ctx.measureText(testLine);
+    if (metrics.width > maxWidth && n > 0) {
+      linesCount++;
+      if (linesCount >= maxLines) {
+        ctx.fillText(line.trim() + '...', x, curY);
+        return curY + lineHeight;
+      }
+      ctx.fillText(line, x, curY);
+      line = words[n] + ' ';
+      curY += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  ctx.fillText(line, x, curY);
+  return curY + lineHeight;
+}
+
+// Guarda o tema atual selecionado no modal para permitir alternar
+let currentReportThemeIndex = 0;
+let currentReportPlayerId = null;
+
+function renderPlayerReportCanvas(playerId, themeIndex = null) {
+  const player = data.players.find(p => p.id === playerId);
+  if (!player) return null;
+
+  if (themeIndex === null) {
+    // Escolhe aleatoriamente entre os 5 temas ecológicos
+    themeIndex = Math.floor(Math.random() * ECO_THEMES.length);
+  }
+  currentReportThemeIndex = themeIndex % ECO_THEMES.length;
+  currentReportPlayerId = playerId;
+  const theme = ECO_THEMES[currentReportThemeIndex];
+
+  const parsed = parsePlayer(player.name);
+  const warnings = data.warnings
+    .filter(w => w.playerId === playerId)
+    .sort((a, b) => new Date(b.postedAt || b.date) - new Date(a.postedAt || a.date));
+
+  // Dimensões do Canvas (1080 x 1440 - formato padrão de alta qualidade para fotos de celular/WhatsApp)
+  const W = 1080;
+  const H = 1440;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  // 1. Fundo com degradê ambiental
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, theme.bg1);
+  bgGrad.addColorStop(0.5, theme.bg2);
+  bgGrad.addColorStop(1, theme.bg1);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Elementos decorativos exclusivos do tema
+  theme.drawDecorations(ctx, W, H);
+
+  // 3. Moldura Externa com cantos arredondados
+  ctx.save();
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(30, 30, W - 60, H - 60);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(42, 42, W - 84, H - 84);
+  ctx.restore();
+
+  // 4. CABEÇALHO DO CLUBE
+  ctx.save();
+  // Tag do tema
+  ctx.fillStyle = theme.accent;
+  ctx.font = "bold 20px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(theme.badge, W / 2, 85);
+
+  // Nome do clube
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 52px sans-serif";
+  ctx.fillText("⚽ CIMY FC", W / 2, 145);
+
+  // Slogan ecológico
+  ctx.fillStyle = theme.accentLight;
+  ctx.font = "600 24px sans-serif";
+  ctx.fillText(`PROJETO MEIO AMBIENTE • ${theme.slogan.toUpperCase()}`, W / 2, 185);
+
+  // Linha divisória com ícone ecológico
+  ctx.strokeStyle = "rgba(255,255,255,0.2)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(120, 215);
+  ctx.lineTo(W - 120, 215);
+  ctx.stroke();
+  ctx.restore();
+
+  // 5. CARD PRINCIPAL DO ATLETA
+  const cardX = 65;
+  const cardY = 245;
+  const cardW = W - 130;
+  const cardH = 210;
+
+  ctx.save();
+  ctx.fillStyle = theme.cardBg;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 20);
+  ctx.fill();
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Nome do jogador
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 48px sans-serif";
+  ctx.fillText(parsed.cleanName.toUpperCase(), cardX + 35, cardY + 70);
+
+  // Número da camisa
+  if (parsed.number) {
+    const numText = `CAMISA #${parsed.number}`;
+    ctx.font = "bold 24px sans-serif";
+    const numWidth = ctx.measureText(numText).width;
+    ctx.fillStyle = theme.accent;
+    ctx.beginPath();
+    ctx.roundRect(cardX + 35, cardY + 95, numWidth + 24, 38, 10);
+    ctx.fill();
+    ctx.fillStyle = "#000000";
+    ctx.fillText(numText, cardX + 47, cardY + 122);
+  } else {
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = "italic 22px sans-serif";
+    ctx.fillText("Atleta Oficial do Elenco", cardX + 35, cardY + 120);
+  }
+
+  // Data e hora de emissão do relatório
+  const now = new Date();
+  const emitDateStr = now.toLocaleDateString("pt-BR");
+  const emitTimeStr = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  ctx.fillStyle = theme.textMuted;
+  ctx.font = "20px sans-serif";
+  ctx.fillText(`📅 Relatório emitido em: ${emitDateStr} às ${emitTimeStr}`, cardX + 35, cardY + 175);
+
+  // Selo de status disciplinar (à direita no card)
+  const isClean = warnings.length === 0;
+  const statusColor = isClean ? "#4ade80" : "#f87171";
+  const statusBg = isClean ? "rgba(34, 197, 94, 0.2)" : "rgba(239, 68, 68, 0.2)";
+  const statusText = isClean ? "0 ADVERTÊNCIAS" : `${warnings.length} ADVERTÊNCIA(S)`;
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = statusBg;
+  ctx.beginPath();
+  ctx.roundRect(cardX + cardW - 270, cardY + 45, 235, 75, 14);
+  ctx.fill();
+  ctx.strokeStyle = statusColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = statusColor;
+  ctx.font = "bold 22px sans-serif";
+  ctx.fillText(statusText, cardX + cardW - 55, cardY + 80);
+  ctx.font = "16px sans-serif";
+  ctx.fillText(isClean ? "Situação 100% Regular" : "Histórico Disciplinar", cardX + cardW - 55, cardY + 105);
+  ctx.restore();
+
+  // 6. SEÇÃO DE ADVERTÊNCIAS DETALHADAS
+  const secY = 485;
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 28px sans-serif";
+  ctx.fillText("📋 HISTÓRICO DISCIPLINAR DO ATLETA", cardX + 5, secY);
+
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cardX + 5, secY + 10);
+  ctx.lineTo(cardX + 220, secY + 10);
+  ctx.stroke();
+
+  let curY = secY + 45;
+
+  if (warnings.length === 0) {
+    // Card atleta exemplar
+    ctx.fillStyle = "rgba(16, 185, 129, 0.15)";
+    ctx.beginPath();
+    ctx.roundRect(cardX, curY, cardW, 260, 16);
+    ctx.fill();
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.font = "64px sans-serif";
+    ctx.fillText("🌟", W / 2, curY + 95);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 32px sans-serif";
+    ctx.fillText("ATLETA 100% REGULAR", W / 2, curY + 155);
+    ctx.fillStyle = "#86efac";
+    ctx.font = "24px sans-serif";
+    ctx.fillText("Nenhuma advertência ou ocorrência registrada para este atleta.", W / 2, curY + 195);
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = "italic 20px sans-serif";
+    ctx.fillText("Excelente disciplina, respeito aos colegas e foco no meio ambiente!", W / 2, curY + 230);
+  } else {
+    // Exibe até 3 advertências com todos os detalhes (data, hora, motivo, descrição)
+    const displayWarnings = warnings.slice(0, 3);
+    const itemH = 180;
+
+    displayWarnings.forEach((w, idx) => {
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+      ctx.beginPath();
+      ctx.roundRect(cardX, curY, cardW, itemH, 14);
+      ctx.fill();
+      ctx.strokeStyle = idx === 0 ? "#f87171" : "rgba(248, 113, 113, 0.45)";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Indicador vermelho
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.roundRect(cardX + 20, curY + 22, 10, itemH - 44, 4);
+      ctx.fill();
+
+      // Motivo em destaque
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(`${idx + 1}. Motivo: ${w.reason || "Advertência"}`, cardX + 45, curY + 45);
+
+      // Data e Hora postada
+      const postDate = w.postedAt ? new Date(w.postedAt) : (w.date ? new Date(w.date + "T12:00:00") : null);
+      const postStr = postDate && !isNaN(postDate.getTime())
+        ? `${postDate.toLocaleDateString("pt-BR")} às ${postDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+        : fmtDate(w.date);
+
+      ctx.fillStyle = theme.accent;
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(`🕒 Registrado em: ${postStr}`, cardX + 45, curY + 80);
+
+      if (w.date && w.date !== postStr.slice(0, 10)) {
+        ctx.fillStyle = theme.textMuted;
+        ctx.font = "18px sans-serif";
+        ctx.fillText(`(Data do evento: ${fmtDate(w.date)})`, cardX + 420, curY + 80);
+      }
+
+      // Descrição / Observações
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "20px sans-serif";
+      const descText = w.desc ? `Observações: ${w.desc}` : "Sem observações adicionais.";
+      wrapCanvasText(ctx, descText, cardX + 45, curY + 118, cardW - 75, 26, 2);
+
+      curY += itemH + 20;
+      ctx.restore();
+    });
+
+    if (warnings.length > 3) {
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = "italic 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`+ ${warnings.length - 3} advertência(s) anterior(es) arquivada(s) no sistema`, W / 2, curY + 15);
+      curY += 35;
+    }
+  }
+  ctx.restore();
+
+  // 7. COMPROMISSO COM O MEIO AMBIENTE DO CLUBE (ÁREA INFERIOR)
+  const envCardY = Math.max(curY + 30, H - 290);
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.roundRect(cardX, envCardY, cardW, 130, 14);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.3)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = theme.accentLight;
+  ctx.font = "bold 22px sans-serif";
+  ctx.fillText("🌱 COMPROMISSO CIMY FC COM A NATUREZA", W / 2, envCardY + 40);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "18px sans-serif";
+  ctx.fillText("Jogamos limpo dentro de campo e cuidamos do meio ambiente fora dele.", W / 2, envCardY + 72);
+  ctx.fillStyle = theme.textMuted;
+  ctx.font = "italic 16px sans-serif";
+  ctx.fillText("Preservação da água • Descarte consciente de resíduos • Respeito à vida", W / 2, envCardY + 100);
+  ctx.restore();
+
+  // 8. RODAPÉ DE VALIDAÇÃO OFICIAL
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+  ctx.font = "15px sans-serif";
+  ctx.fillText("Documento Oficial de Uso do Clube • Cimy FC — Gestão Esportiva & Ambiental", W / 2, H - 75);
+  ctx.fillText("Sistema Cimy FC • Dados restritos aos atletas e à comissão técnica", W / 2, H - 52);
+  ctx.restore();
+
+  return {
+    canvas,
+    playerName: parsed.cleanName,
+    themeName: theme.name,
+    themeIndex
+  };
+}
+
+/* --- Modal e Ações de Compartilhar / Salvar Foto --- */
+
+function openPlayerReportModal(playerId) {
+  // Escolhe aleatoriamente um tema dos 5 ambientais
+  const randomThemeIdx = Math.floor(Math.random() * ECO_THEMES.length);
+  const result = renderPlayerReportCanvas(playerId, randomThemeIdx);
+  if (!result) return alert("Jogador não encontrado.");
+
+  const dataUrl = result.canvas.toDataURL("image/png");
+
+  modal("Relatório do Jogador — Foto Decorada", `
+    <div style="text-align:center;margin-bottom:12px;">
+      <p style="margin-bottom:8px;font-size:14px;color:#a3e635;">
+        🌱 <strong>Tema Ambiental Aplicado:</strong> ${esc(result.themeName)} (1 de 5)
+      </p>
+      <div style="max-height:480px;overflow-y:auto;border-radius:12px;border:2px solid #2e8b57;display:inline-block;box-shadow:0 8px 30px rgba(0,0,0,0.5);">
+        <img id="reportPreviewImg" src="${dataUrl}" alt="Relatório ${esc(result.playerName)}" style="width:100%;max-width:380px;height:auto;display:block;">
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;">
+      <button class="secondary" style="background:#1e3a1e;color:#86efac;border-color:#2e8b57;" onclick="cycleReportTheme('${playerId}')">
+        🎲 Mudar Decoração (${currentReportThemeIndex + 1}/5)
+      </button>
+      <button class="primary" style="background:#2e8b57;" onclick="sharePlayerReportImage('${playerId}')">
+        📲 Compartilhar Foto
+      </button>
+      <button class="secondary" onclick="downloadPlayerReportImage('${playerId}')">
+        💾 Salvar / Baixar Imagem
+      </button>
+      <button class="secondary" onclick="copyPlayerReportText('${playerId}')">
+        📋 Copiar Texto
+      </button>
+      <button class="secondary" onclick="closeModal()">
+        Fechar
+      </button>
+    </div>
+  `);
+}
+
+function cycleReportTheme(playerId) {
+  // Alterna para o próximo tema ecológico de forma cíclica ou aleatória
+  const nextThemeIdx = (currentReportThemeIndex + 1) % ECO_THEMES.length;
+  const result = renderPlayerReportCanvas(playerId, nextThemeIdx);
+  if (!result) return;
+  const img = document.getElementById("reportPreviewImg");
+  if (img) {
+    img.src = result.canvas.toDataURL("image/png");
+  }
+  // Atualiza o texto do botão
+  const btnChange = document.querySelector('button[onclick*="cycleReportTheme"]');
+  if (btnChange) {
+    btnChange.textContent = `🎲 Mudar Decoração (${currentReportThemeIndex + 1}/5)`;
+  }
+}
+
+async function sharePlayerReportImage(playerId) {
+  const result = renderPlayerReportCanvas(playerId, currentReportThemeIndex);
+  if (!result) return alert("Erro ao gerar foto do relatório.");
+
+  const cleanNameSlug = result.playerName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const fileName = `cimyfc-relatorio-${cleanNameSlug || "atleta"}.png`;
+
+  result.canvas.toBlob(async (blob) => {
+    if (!blob) return alert("Erro ao processar imagem.");
+    const file = new File([blob], fileName, { type: "image/png" });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: `Relatório do Atleta — ${result.playerName}`,
+          text: `⚽ Relatório Oficial Cimy FC — ${result.playerName} (Meio Ambiente & Disciplina)`,
+          files: [file]
+        });
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        console.warn("Erro ao compartilhar arquivo:", err);
+      }
+    }
+
+    // Se o compartilhamento nativo de arquivo não estiver disponível, faz o download da imagem direto
+    downloadPlayerReportImage(playerId);
+  }, "image/png");
+}
+
+function downloadPlayerReportImage(playerId) {
+  const result = renderPlayerReportCanvas(playerId, currentReportThemeIndex);
+  if (!result) return alert("Erro ao gerar foto.");
+
+  const cleanNameSlug = result.playerName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const fileName = `cimyfc-relatorio-${cleanNameSlug || "atleta"}.png`;
+
+  const link = document.createElement("a");
+  link.download = fileName;
+  link.href = result.canvas.toDataURL("image/png");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function copyPlayerReportText(playerId) {
+  const player = data.players.find(p => p.id === playerId);
+  if (!player) return alert("Jogador não encontrado.");
+  const parsed = parsePlayer(player.name);
+  const warnings = data.warnings
+    .filter(w => w.playerId === playerId)
+    .sort((a, b) => new Date(b.postedAt || b.date) - new Date(a.postedAt || a.date));
+
+  const textLines = [
+    `⚽ CIMY FC — RELATÓRIO DO ATLETA 🌱`,
+    `Tema: Meio Ambiente & Disciplina`,
+    `Jogador: ${parsed.cleanName}${parsed.number ? ` (#${parsed.number})` : ""}`,
+    `Data/Hora de Emissão: ${new Date().toLocaleString("pt-BR")}`,
+    `--------------------------------------`,
+    `SITUAÇÃO: ${warnings.length === 0 ? "100% REGULAR (Sem advertências)" : `${warnings.length} ADVERTÊNCIA(S)`}`,
+    ``,
+    ...(warnings.length ? warnings.flatMap((w, idx) => [
+      `[${idx + 1}] Motivo: ${w.reason || "Advertência"}`,
+      `    Registrada em: ${w.postedAt ? new Date(w.postedAt).toLocaleString("pt-BR") : fmtDate(w.date)}`,
+      ...(w.desc ? [`    Observações: ${w.desc}`] : []),
+      ``
+    ]) : ["Atleta exemplar, sem advertências registradas."]),
+    `--------------------------------------`,
+    `🌱 Cimy FC: Futebol e Preservação da Natureza!`
+  ];
+
+  navigator.clipboard.writeText(textLines.join("\n")).then(() => {
+    alert("Texto do relatório copiado para a área de transferência!");
+  }).catch(() => {
+    alert("Não foi possível copiar automaticamente.");
+  });
+}
+
 function renderAll(){
   document.getElementById("countPlayers").textContent = data.players.length;
   document.getElementById("countIds").textContent = data.records.length;
@@ -564,6 +1334,7 @@ function renderAll(){
         <span class="tag">${ws} advertência(s)</span>
       </div>
       <div class="actions">
+        <button onclick="sharePlayerReport('${p.id}')">Relatório / compartilhar</button>
         <button onclick="openWarningModal('${p.id}')">+ Advertência</button>
         <button onclick="openPlayerModal('${p.id}')">Editar</button>
         <button class="danger" onclick="removePlayer('${p.id}')">Remover</button>
