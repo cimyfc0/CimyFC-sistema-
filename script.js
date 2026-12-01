@@ -840,7 +840,7 @@ async function sharePlayerReport(playerId){
 
 
 /* =========================================================================
-   SISTEMA DE RELATÓRIO DO ATLETA COM 5 DECORAÇÕES ECOLÓGICAS (MEIO AMBIENTE)
+   SISTEMA DE RELATÓRIO DO ATLETA COM 9 DECORAÇÕES ECOLÓGICAS (MEIO AMBIENTE)
    ========================================================================= */
 
 const ECO_THEMES = [
@@ -1032,7 +1032,250 @@ const ECO_THEMES = [
       }
       ctx.restore();
     }
+  },
+  {
+    id: "aurora",
+    name: "Aurora & Ar Puro (Camada de Ozônio)",
+    badge: "🌌 ECO TEMA 6: AURORA & AR PURO",
+    slogan: "Preservação do Ar e Camada de Ozônio",
+    bg1: "#070b1e",
+    bg2: "#0f1b3b",
+    cardBg: "rgba(11, 20, 48, 0.92)",
+    accent: "#22d3ee",
+    accentLight: "#c084fc",
+    border: "#06b6d4",
+    textMuted: "#93c5fd",
+    drawDecorations: function(ctx, w, h) {
+      ctx.save();
+      // Faixas onduladas luminosas de Aurora Boreal no topo e centro
+      const auroraGrad = ctx.createLinearGradient(0, 0, w, 350);
+      auroraGrad.addColorStop(0, "rgba(34, 211, 238, 0.22)");
+      auroraGrad.addColorStop(0.5, "rgba(168, 85, 247, 0.20)");
+      auroraGrad.addColorStop(1, "rgba(34, 211, 238, 0)");
+      ctx.fillStyle = auroraGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 40);
+      ctx.bezierCurveTo(w * 0.3, 140, w * 0.65, 30, w, 110);
+      ctx.lineTo(w, 280);
+      ctx.bezierCurveTo(w * 0.7, 360, w * 0.35, 200, 0, 310);
+      ctx.closePath();
+      ctx.fill();
+
+      // Segunda onda suave de aurora na parte inferior
+      const auroraGrad2 = ctx.createLinearGradient(0, h - 300, w, h);
+      auroraGrad2.addColorStop(0, "rgba(168, 85, 247, 0)");
+      auroraGrad2.addColorStop(0.5, "rgba(34, 211, 238, 0.18)");
+      auroraGrad2.addColorStop(1, "rgba(192, 132, 252, 0.15)");
+      ctx.fillStyle = auroraGrad2;
+      ctx.beginPath();
+      ctx.moveTo(0, h - 180);
+      ctx.bezierCurveTo(w * 0.4, h - 260, w * 0.6, h - 120, w, h - 200);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Constelações e partículas luminosas de oxigênio/ozônio puro
+      drawAuroraSparkle(ctx, 80, 80, 18, "#22d3ee");
+      drawAuroraSparkle(ctx, w - 85, 90, 20, "#c084fc");
+      drawAuroraSparkle(ctx, 110, 260, 14, "#38bdf8");
+      drawAuroraSparkle(ctx, w - 100, 270, 16, "#e879f9");
+      drawAuroraSparkle(ctx, 70, h - 100, 18, "#c084fc");
+      drawAuroraSparkle(ctx, w - 75, h - 110, 22, "#22d3ee");
+      drawAuroraSparkle(ctx, w / 2, h - 50, 15, "#a855f7");
+
+      // Linhas estelares sutis ligando pontos no topo
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.15)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(80, 80); ctx.lineTo(160, 50); ctx.lineTo(240, 95);
+      ctx.moveTo(w - 85, 90); ctx.lineTo(w - 170, 60); ctx.lineTo(w - 250, 105);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  },
+  {
+    id: "fauna",
+    name: "Guardião da Fauna & Biomas Silvestres",
+    badge: "🐆 ECO TEMA 7: GUARDIÃO DA FAUNA",
+    slogan: "Proteção da Fauna e Preservação dos Biomas",
+    bg1: "#1c1106",
+    bg2: "#38200a",
+    cardBg: "rgba(28, 17, 8, 0.92)",
+    accent: "#f59e0b",
+    accentLight: "#fde68a",
+    border: "#d97706",
+    textMuted: "#fed7aa",
+    drawDecorations: function(ctx, w, h) {
+      ctx.save();
+      // Silhuetas e faixas âmbar terrosas
+      const faunaGrad = ctx.createRadialGradient(w / 2, h, 60, w / 2, h, 650);
+      faunaGrad.addColorStop(0, "rgba(245, 158, 11, 0.22)");
+      faunaGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+      ctx.fillStyle = faunaGrad;
+      ctx.beginPath();
+      ctx.arc(w / 2, h, 650, Math.PI, 0);
+      ctx.fill();
+
+      // Pegadas da fauna brasileira (onça / felino silvestre) subindo sutilmente nas bordas laterais
+      for (let i = 0; i < 4; i++) {
+        const yL = 360 + i * 220;
+        const yR = 470 + i * 220;
+        drawPawPrint(ctx, 42, yL, 32, "rgba(245, 158, 11, 0.20)", -0.2);
+        drawPawPrint(ctx, w - 42, yR, 32, "rgba(251, 191, 36, 0.20)", 0.25);
+      }
+
+      // Moldura com cantos geométricos e relevo serrano na base
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.3)";
+      ctx.lineWidth = 2.5;
+      // Relevo estilizado de serras do Pantanal/Cerrado na base
+      ctx.beginPath();
+      ctx.moveTo(35, h - 70);
+      ctx.lineTo(w * 0.2, h - 110);
+      ctx.lineTo(w * 0.35, h - 80);
+      ctx.lineTo(w * 0.5, h - 130);
+      ctx.lineTo(w * 0.68, h - 85);
+      ctx.lineTo(w * 0.85, h - 115);
+      ctx.lineTo(w - 35, h - 70);
+      ctx.stroke();
+
+      // Cantos étnicos sofisticados
+      drawEcoCorners(ctx, 45, 45, w - 90, h - 90, 50);
+      ctx.restore();
+    }
+  },
+  {
+    id: "geleiras",
+    name: "Geleiras & Clima Polar Global",
+    badge: "❄️ ECO TEMA 8: GELEIRAS & CLIMA GLOBAL",
+    slogan: "Combate ao Aquecimento Global e Equilíbrio Polar",
+    bg1: "#05131f",
+    bg2: "#0c2b44",
+    cardBg: "rgba(8, 28, 48, 0.92)",
+    accent: "#38bdf8",
+    accentLight: "#e0f2fe",
+    border: "#0ea5e9",
+    textMuted: "#bae6fd",
+    drawDecorations: function(ctx, w, h) {
+      ctx.save();
+      // Brilho glacial nos cantos e centro
+      const iceGrad = ctx.createLinearGradient(0, 0, w, h);
+      iceGrad.addColorStop(0, "rgba(56, 189, 248, 0.15)");
+      iceGrad.addColorStop(0.5, "rgba(14, 165, 233, 0.05)");
+      iceGrad.addColorStop(1, "rgba(224, 242, 254, 0.12)");
+      ctx.fillStyle = iceGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Cristais de gelo facetados hexagonais nos cantos e laterais
+      drawIceCrystal(ctx, 80, 80, 36, "#38bdf8");
+      drawIceCrystal(ctx, w - 80, 80, 36, "#7dd3fc");
+      drawIceCrystal(ctx, 60, h - 95, 42, "#7dd3fc");
+      drawIceCrystal(ctx, w - 60, h - 95, 42, "#38bdf8");
+      drawIceCrystal(ctx, 40, h / 2, 26, "rgba(56, 189, 248, 0.4)");
+      drawIceCrystal(ctx, w - 40, h / 2, 26, "rgba(125, 211, 252, 0.4)");
+
+      // Facetas geométricas angulares de geleiras no topo e base
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.25)";
+      ctx.lineWidth = 2;
+      // Facetas topo
+      ctx.beginPath();
+      ctx.moveTo(120, 35);
+      ctx.lineTo(190, 75);
+      ctx.lineTo(260, 35);
+      ctx.lineTo(330, 75);
+      ctx.moveTo(w - 120, 35);
+      ctx.lineTo(w - 190, 75);
+      ctx.lineTo(w - 260, 35);
+      ctx.lineTo(w - 330, 75);
+      ctx.stroke();
+
+      // Facetas base
+      ctx.beginPath();
+      ctx.moveTo(120, h - 35);
+      ctx.lineTo(200, h - 85);
+      ctx.lineTo(280, h - 35);
+      ctx.moveTo(w - 120, h - 35);
+      ctx.lineTo(w - 200, h - 85);
+      ctx.lineTo(w - 280, h - 35);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  },
+  {
+    id: "circular",
+    name: "Economia Circular & Zero Resíduo",
+    badge: "♻️ ECO TEMA 9: ECONOMIA CIRCULAR",
+    slogan: "Tecnologia Sustentável e Zero Desperdício",
+    bg1: "#071715",
+    bg2: "#11302b",
+    cardBg: "rgba(9, 27, 24, 0.92)",
+    accent: "#2dd4bf",
+    accentLight: "#99f6e4",
+    border: "#14b8a6",
+    textMuted: "#ccfbf1",
+    drawDecorations: function(ctx, w, h) {
+      ctx.save();
+      // Emblemas circulares de reciclagem ecológica nos cantos
+      drawCircularLoop(ctx, 80, 80, 34, "#2dd4bf");
+      drawCircularLoop(ctx, w - 80, 80, 34, "#5eead4");
+      drawCircularLoop(ctx, 80, h - 90, 38, "#5eead4");
+      drawCircularLoop(ctx, w - 80, h - 90, 38, "#2dd4bf");
+
+      // Circuitos tecnológicos verdes de energia limpa pelas laterais
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.22)";
+      ctx.lineWidth = 2.5;
+
+      // Circuito lateral esquerdo
+      ctx.beginPath();
+      ctx.moveTo(35, 200);
+      ctx.lineTo(55, 250);
+      ctx.lineTo(55, 450);
+      ctx.lineTo(25, 500);
+      ctx.lineTo(25, 750);
+      ctx.lineTo(55, 800);
+      ctx.lineTo(55, 1050);
+      ctx.lineTo(35, 1100);
+      ctx.stroke();
+
+      // Circuito lateral direito
+      ctx.beginPath();
+      ctx.moveTo(w - 35, 200);
+      ctx.lineTo(w - 55, 250);
+      ctx.lineTo(w - 55, 450);
+      ctx.lineTo(w - 25, 500);
+      ctx.lineTo(w - 25, 750);
+      ctx.lineTo(w - 55, 800);
+      ctx.lineTo(w - 55, 1050);
+      ctx.lineTo(w - 35, 1100);
+      ctx.stroke();
+
+      // Pequenos nós circulares de circuito
+      ctx.fillStyle = "#2dd4bf";
+      [
+        [55, 450], [25, 750], [55, 800],
+        [w - 55, 450], [w - 25, 750], [w - 55, 800]
+      ].forEach(([nx, ny]) => {
+        ctx.beginPath();
+        ctx.arc(nx, ny, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Anéis concêntricos modernos no centro da base
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.12)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(w / 2, h - 20, 180, Math.PI, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w / 2, h - 20, 240, Math.PI, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
   }
+
 ];
 
 // Funções auxiliares de desenho vetorial no canvas
@@ -1088,6 +1331,105 @@ function drawEcoCorners(ctx, x, y, w, h, len) {
   ctx.stroke();
 }
 
+
+
+function drawAuroraSparkle(ctx, x, y, size, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(x, y, size * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - size, y); ctx.lineTo(x + size, y);
+  ctx.moveTo(x, y - size); ctx.lineTo(x, y + size);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPawPrint(ctx, x, y, size, color, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.2, size * 0.45, size * 0.35, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const toes = [
+    { dx: -size * 0.38, dy: -size * 0.28, rx: size * 0.12, ry: size * 0.17, rot: -0.35 },
+    { dx: -size * 0.13, dy: -size * 0.42, rx: size * 0.13, ry: size * 0.19, rot: -0.1 },
+    { dx:  size * 0.13, dy: -size * 0.42, rx: size * 0.13, ry: size * 0.19, rot:  0.1 },
+    { dx:  size * 0.38, dy: -size * 0.28, rx: size * 0.12, ry: size * 0.17, rot:  0.35 }
+  ];
+  toes.forEach(t => {
+    ctx.beginPath();
+    ctx.ellipse(t.dx, t.dy, t.rx, t.ry, t.rot, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function drawIceCrystal(ctx, x, y, radius, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * Math.PI) / 3;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + cos * radius, y + sin * radius);
+    ctx.stroke();
+
+    const branchDist = radius * 0.6;
+    const bx = x + cos * branchDist;
+    const by = y + sin * branchDist;
+    const bLen = radius * 0.25;
+
+    const bAngle1 = angle + Math.PI / 4;
+    const bAngle2 = angle - Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + Math.cos(bAngle1) * bLen, by + Math.sin(bAngle1) * bLen);
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + Math.cos(bAngle2) * bLen, by + Math.sin(bAngle2) * bLen);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCircularLoop(ctx, x, y, radius, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  for (let i = 0; i < 3; i++) {
+    const startA = (i * 2 * Math.PI) / 3 + 0.18;
+    const endA = ((i + 1) * 2 * Math.PI) / 3 - 0.22;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, startA, endA);
+    ctx.stroke();
+
+    const tipX = x + Math.cos(endA) * radius;
+    const tipY = y + Math.sin(endA) * radius;
+    const arrowAngle = endA + Math.PI / 2;
+    const arrowLen = radius * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + Math.cos(arrowAngle - 0.6) * arrowLen, tipY + Math.sin(arrowAngle - 0.6) * arrowLen);
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + Math.cos(arrowAngle + 0.6) * arrowLen, tipY + Math.sin(arrowAngle + 0.6) * arrowLen);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 function drawAlertTriangle(ctx, cx, cy, size, color, bgColor) {
   ctx.save();
@@ -1633,7 +1975,7 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
 /* --- Modal e Ações de Compartilhar / Salvar Foto --- */
 
 async function openPlayerReportModal(playerId) {
-  // Escolhe aleatoriamente um tema dos 5 ambientais
+  // Escolhe aleatoriamente um dos temas ambientais disponíveis
   const randomThemeIdx = Math.floor(Math.random() * ECO_THEMES.length);
   const result = await renderPlayerReportCanvas(playerId, randomThemeIdx);
   if (!result) return alert("Jogador não encontrado.");
@@ -1643,7 +1985,7 @@ async function openPlayerReportModal(playerId) {
   modal("Relatório do Jogador — Foto Decorada", `
     <div style="text-align:center;margin-bottom:12px;">
       <p style="margin-bottom:8px;font-size:14px;color:#a3e635;">
-        🌱 <strong>Tema Ambiental Aplicado:</strong> ${esc(result.themeName)} (1 de 5)
+        🌱 <strong>Tema Ambiental Aplicado:</strong> <span id="reportThemeLabel">${esc(result.themeName)}</span> <span id="reportThemeCounter" style="opacity:0.85;font-size:12px;">(${currentReportThemeIndex + 1} de ${ECO_THEMES.length})</span>
       </p>
       <div style="max-height:480px;overflow-y:auto;border-radius:12px;border:2px solid #2e8b57;display:inline-block;box-shadow:0 8px 30px rgba(0,0,0,0.5);">
         <img id="reportPreviewImg" src="${dataUrl}" alt="Relatório ${esc(result.playerName)}" style="width:100%;max-width:380px;height:auto;display:block;">
@@ -1651,7 +1993,7 @@ async function openPlayerReportModal(playerId) {
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;">
       <button class="secondary" style="background:#1e3a1e;color:#86efac;border-color:#2e8b57;" onclick="cycleReportTheme('${playerId}')">
-        🎲 Mudar Decoração (${currentReportThemeIndex + 1}/5)
+        🎲 Mudar Decoração (${currentReportThemeIndex + 1}/${ECO_THEMES.length})
       </button>
       <button class="primary" style="background:#2e8b57;" onclick="sharePlayerReportImage('${playerId}')">
         📲 Compartilhar Foto
@@ -1670,7 +2012,7 @@ async function openPlayerReportModal(playerId) {
 }
 
 async function cycleReportTheme(playerId) {
-  // Alterna para o próximo tema ecológico de forma cíclica ou aleatória
+  // Alterna para o próximo tema ecológico de forma cíclica
   const nextThemeIdx = (currentReportThemeIndex + 1) % ECO_THEMES.length;
   const result = await renderPlayerReportCanvas(playerId, nextThemeIdx);
   if (!result) return;
@@ -1678,10 +2020,17 @@ async function cycleReportTheme(playerId) {
   if (img) {
     img.src = result.canvas.toDataURL("image/png");
   }
-  // Atualiza o texto do botão
+  const themeLabel = document.getElementById("reportThemeLabel");
+  if (themeLabel) {
+    themeLabel.textContent = result.themeName;
+  }
+  const themeCounter = document.getElementById("reportThemeCounter");
+  if (themeCounter) {
+    themeCounter.textContent = `(${currentReportThemeIndex + 1} de ${ECO_THEMES.length})`;
+  }
   const btnChange = document.querySelector('button[onclick*="cycleReportTheme"]');
   if (btnChange) {
-    btnChange.textContent = `🎲 Mudar Decoração (${currentReportThemeIndex + 1}/5)`;
+    btnChange.textContent = `🎲 Mudar Decoração (${currentReportThemeIndex + 1}/${ECO_THEMES.length})`;
   }
 }
 
