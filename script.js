@@ -196,17 +196,27 @@ async function savePlayer(id){
   if(!rawName) return alert("Digite o nome do jogador.");
   const finalName = num ? `${rawName} #${num}` : rawName;
 
+  const rawRating = document.getElementById("fRating") ? document.getElementById("fRating").value.trim().replace(",", ".") : "";
+  const rating = (rawRating !== "" && !isNaN(Number(rawRating))) ? Math.min(10, Math.max(0, parseFloat(rawRating))) : null;
+
+  const rawExitRisk = document.getElementById("fExitRiskScore") ? document.getElementById("fExitRiskScore").value.trim().replace(",", ".") : "";
+  const exitRiskScore = (rawExitRisk !== "" && !isNaN(Number(rawExitRisk))) ? Math.min(10, Math.max(0, parseFloat(rawExitRisk))) : null;
+
   if(id){
     const p = data.players.find(x => x.id === id);
     if(p) {
       p.name = finalName;
       p.photo = currentEditingPlayerPhoto || null;
+      p.rating = rating;
+      p.exitRiskScore = exitRiskScore;
     }
   } else {
     data.players.push({
       id: crypto.randomUUID(),
       name: finalName,
       photo: currentEditingPlayerPhoto || null,
+      rating,
+      exitRiskScore,
       createdAt: new Date().toISOString()
     });
   }
@@ -544,6 +554,19 @@ function openPlayerModal(id = null){
     <label>Número da camisa (opcional)</label>
     <input id="fNumber" type="number" min="0" max="99" value="${esc(parsed.number)}" placeholder="Ex.: 10">
 
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #334155;">
+      <div>
+        <label style="margin-top:0;font-weight:bold;color:#cbd5df;font-size:13px;">⭐ Nota Geral (0 a 10)</label>
+        <input id="fRating" type="number" min="0" max="10" step="0.1" value="${p && p.rating !== undefined && p.rating !== null ? p.rating : ''}" placeholder="Ex.: 8.5">
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Desempenho técnico / tático (opcional).</small>
+      </div>
+      <div>
+        <label style="margin-top:0;font-weight:bold;color:#cbd5df;font-size:13px;">📉 Risco de Saída (0 a 10)</label>
+        <input id="fExitRiskScore" type="number" min="0" max="10" step="0.1" value="${p && p.exitRiskScore !== undefined && p.exitRiskScore !== null ? p.exitRiskScore : ''}" placeholder="Ex.: 7.0">
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Chance de sair do elenco (opcional).</small>
+      </div>
+    </div>
+
     <label style="margin-top:14px;display:block;font-weight:bold;">Foto do Rosto (Identificação do Atleta)</label>
     <div id="playerPhotoPreviewContainer" style="margin-bottom:12px;background:#0f172a;padding:10px;border-radius:10px;border:1px solid #334155;"></div>
 
@@ -608,6 +631,19 @@ function openPlayerRiskModal(playerId) {
       </select>
     </div>
 
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;background:#0f172a;padding:10px;border-radius:8px;border:1px solid #334155;">
+      <div>
+        <label style="margin-top:0;font-weight:bold;display:block;color:#cbd5df;font-size:13px;">📉 Risco de Saída (0 a 10)</label>
+        <input id="riskScoreInput" type="number" min="0" max="10" step="0.1" value="${p && p.exitRiskScore !== undefined && p.exitRiskScore !== null ? p.exitRiskScore : ''}" placeholder="Ex.: 8.0" style="width:100%;padding:9px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569;font-size:13px;">
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Opcional: nota da chance de sair.</small>
+      </div>
+      <div>
+        <label style="margin-top:0;font-weight:bold;display:block;color:#cbd5df;font-size:13px;">⭐ Nota de Desempenho (0 a 10)</label>
+        <input id="riskRatingInput" type="number" min="0" max="10" step="0.1" value="${p && p.rating !== undefined && p.rating !== null ? p.rating : ''}" placeholder="Ex.: 8.5" style="width:100%;padding:9px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569;font-size:13px;">
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Opcional: avaliação técnica / disciplina.</small>
+      </div>
+    </div>
+
     <label style="font-weight:bold;margin-bottom:6px;display:block;">Motivo / Justificativa (Opcional)</label>
     <textarea id="riskReasonInput" placeholder="Ex.: Faltas consecutivas sem aviso prévio, advertências repetidas, queda de rendimento..." style="width:100%;min-height:90px;padding:10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;margin-bottom:14px;font-size:14px;">${esc(currentReason)}</textarea>
 
@@ -644,6 +680,15 @@ function savePlayerRiskStatus(playerId) {
   const level = document.getElementById("riskLevelSelect") ? document.getElementById("riskLevelSelect").value : (status === "risco" ? "vermelho" : "amarelo");
   const reason = (document.getElementById("riskReasonInput").value || "").trim();
 
+  const rawScore = document.getElementById("riskScoreInput") ? document.getElementById("riskScoreInput").value.trim().replace(",", ".") : "";
+  const exitRiskScore = (rawScore !== "" && !isNaN(Number(rawScore))) ? Math.min(10, Math.max(0, parseFloat(rawScore))) : null;
+
+  const rawRate = document.getElementById("riskRatingInput") ? document.getElementById("riskRatingInput").value.trim().replace(",", ".") : "";
+  const rating = (rawRate !== "" && !isNaN(Number(rawRate))) ? Math.min(10, Math.max(0, parseFloat(rawRate))) : null;
+
+  p.exitRiskScore = exitRiskScore;
+  p.rating = rating;
+
   const session = getCurrentSession();
   const adminEmail = session ? session.email : "Administração";
 
@@ -672,6 +717,7 @@ function clearPlayerRiskStatus(playerId) {
   p.riskStatus = "regular";
   p.riskLevel = "verde";
   p.riskReason = "";
+  p.exitRiskScore = null;
   p.riskUpdatedAt = new Date().toISOString();
   persistData();
   closeModal();
@@ -714,8 +760,9 @@ function openVideoModal(id = null){
     </select>
     <label>Descrição / Roteiro</label>
     <textarea id="vDesc" placeholder="Ideia das cenas, músicas, etc.">${esc(v ? v.desc : "")}</textarea>
-    <div class="form-actions">
+    <div class="form-actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
       <button class="secondary" onclick="closeModal()">Cancelar</button>
+      ${id ? `<button type="button" class="secondary" style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openVideoImageModal('${id}')">📸 Gerar Imagem do Vídeo</button>` : ""}
       <button class="primary" onclick="saveVideo('${id || ""}')">Salvar</button>
     </div>
   `);
@@ -775,10 +822,18 @@ function buildPlayerReport(playerId){
     `Jogador: ${parsed.cleanName}${parsed.number ? ` (#${parsed.number})` : ""}`,
     `Gerado em: ${postedLabel(new Date().toISOString())}`,
     "",
+    ...(player.rating !== null && player.rating !== undefined ? [
+      `⭐ NOTA DE DESEMPENHO: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10`
+    ] : []),
+    ...(player.exitRiskScore !== null && player.exitRiskScore !== undefined ? [
+      `📉 CHANCE / RISCO DE SAÍDA DO TIME: ${Number(player.exitRiskScore).toFixed(1).replace('.', ',')} / 10`
+    ] : []),
+    ...((player.rating !== null || player.exitRiskScore !== null) ? [""] : []),
     ...(player.riskStatus && player.riskStatus !== "regular" ? [
       "==============================================",
       (player.riskStatus === "risco" || player.riskLevel === "vermelho") ? "🚨 ALERTA MÁXIMO: CORRE RISCO DE SAIR DO TIME" : "⚠️ ATENÇÃO: ATLETA EM ANÁLISE PELA COMISSÃO",
       (player.riskStatus === "risco" || player.riskLevel === "vermelho") ? "Situação Crítica: Atleta sob risco de desligamento do elenco." : "Situação: Atleta sob monitoramento disciplinar e técnico.",
+      ...(player.exitRiskScore !== null && player.exitRiskScore !== undefined ? [`Índice de risco de saída avaliado: ${Number(player.exitRiskScore).toFixed(1).replace('.', ',')} de 10`] : []),
       ...(player.riskReason ? [`Motivo registrado: "${player.riskReason}"`] : []),
       `Atualizado em: ${player.riskUpdatedAt ? new Date(player.riskUpdatedAt).toLocaleString('pt-BR') : 'Data não registrada'}`,
       "==============================================",
@@ -1561,7 +1616,11 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
   const warningsCount = Math.min(warnings.length, 3);
   const warningsBoxH = warnings.length === 0 ? 260 : (warningsCount * 200 + 35);
   const cardH = hasPhoto ? 225 : 210;
-  const neededH = 275 + cardH + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
+  const hasRating = player.rating !== null && player.rating !== undefined;
+  const hasExitRisk = player.exitRiskScore !== null && player.exitRiskScore !== undefined;
+  const hasRatings = hasRating || hasExitRisk;
+  const ratingsBoxH = hasRatings ? 95 : 0;
+  const neededH = 275 + cardH + (hasRatings ? (ratingsBoxH + 20) : 0) + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
   const H = Math.max(1440, neededH);
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -1761,8 +1820,159 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.fillText(isClean ? "Situação 100% Regular" : "Histórico Disciplinar", cardX + cardW - 55, cardY + 105);
   ctx.restore();
 
-  // 5.1 BANNER DE RISCO / EM ANÁLISE (AVALIAÇÃO DA COMISSÃO TÉCNICA)
+  // 5.0 PAINEL DE NOTAS E AVALIAÇÃO DO JOGADOR (SE PREENCHIDO)
   let curY = cardY + cardH + 20;
+  if (hasRatings) {
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 20, 30, 0.75)";
+    ctx.beginPath();
+    ctx.roundRect(cardX, curY, cardW, ratingsBoxH, 16);
+    ctx.fill();
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    if (hasRating && hasExitRisk) {
+      // Duas colunas lado a lado
+      const colW = (cardW - 30) / 2;
+      
+      // Coluna 1: Nota de Desempenho
+      const col1X = cardX + 15;
+      ctx.textAlign = "left";
+      ctx.fillStyle = theme.accent;
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText("⭐ NOTA DE DESEMPENHO TÉCNICO", col1X + 10, curY + 28);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 32px sans-serif";
+      const ratingVal = Number(player.rating).toFixed(1).replace('.', ',');
+      ctx.fillText(`${ratingVal}`, col1X + 10, curY + 65);
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("/ 10", col1X + 10 + ctx.measureText(ratingVal + " ").width + 15, curY + 65);
+
+      // Barra de progresso da nota
+      const barX = col1X + 10;
+      const barY = curY + 74;
+      const barW = colW - 25;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 8, 4);
+      ctx.fill();
+      const fillW = Math.max(8, (Number(player.rating) / 10) * barW);
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, fillW, 8, 4);
+      ctx.fill();
+
+      // Divisória vertical
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cardX + cardW / 2, curY + 12);
+      ctx.lineTo(cardX + cardW / 2, curY + ratingsBoxH - 12);
+      ctx.stroke();
+
+      // Coluna 2: Risco de Saída
+      const col2X = cardX + cardW / 2 + 15;
+      const riskVal = Number(player.exitRiskScore);
+      const riskValStr = riskVal.toFixed(1).replace('.', ',');
+      const isHighRisk = riskVal >= 7.0;
+      const isMedRisk = riskVal >= 4.0;
+      const riskColor = isHighRisk ? "#ef4444" : (isMedRisk ? "#f59e0b" : "#4ade80");
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = riskColor;
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText("📉 RISCO DE SAÍDA DO TIME", col2X + 10, curY + 28);
+
+      ctx.fillStyle = riskColor;
+      ctx.font = "900 32px sans-serif";
+      ctx.fillText(`${riskValStr}`, col2X + 10, curY + 65);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("/ 10", col2X + 10 + ctx.measureText(riskValStr + " ").width + 15, curY + 65);
+
+      // Barra de risco
+      const bar2X = col2X + 10;
+      const bar2Y = curY + 74;
+      const bar2W = colW - 25;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.beginPath();
+      ctx.roundRect(bar2X, bar2Y, bar2W, 8, 4);
+      ctx.fill();
+      const fill2W = Math.max(8, (riskVal / 10) * bar2W);
+      ctx.fillStyle = riskColor;
+      ctx.beginPath();
+      ctx.roundRect(bar2X, bar2Y, fill2W, 8, 4);
+      ctx.fill();
+
+    } else if (hasRating) {
+      // Somente Nota
+      const ratingVal = Number(player.rating).toFixed(1).replace('.', ',');
+      ctx.textAlign = "left";
+      ctx.fillStyle = theme.accent;
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("⭐ AVALIAÇÃO DE DESEMPENHO DO ATLETA", cardX + 25, curY + 32);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 36px sans-serif";
+      ctx.fillText(`${ratingVal}`, cardX + 25, curY + 70);
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText("/ 10 (Avaliação Técnica & Comportamental)", cardX + 30 + ctx.measureText(ratingVal + " ").width + 15, curY + 70);
+
+      const barX = cardX + 25;
+      const barY = curY + 78;
+      const barW = cardW - 50;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 8, 4);
+      ctx.fill();
+      const fillW = Math.max(8, (Number(player.rating) / 10) * barW);
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, fillW, 8, 4);
+      ctx.fill();
+
+    } else {
+      // Somente Risco de Saída
+      const riskVal = Number(player.exitRiskScore);
+      const riskValStr = riskVal.toFixed(1).replace('.', ',');
+      const isHighRisk = riskVal >= 7.0;
+      const isMedRisk = riskVal >= 4.0;
+      const riskColor = isHighRisk ? "#ef4444" : (isMedRisk ? "#f59e0b" : "#4ade80");
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = riskColor;
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText("📉 ÍNDICE DE CHANCE / RISCO DE SAÍDA DO ELENCO", cardX + 25, curY + 32);
+
+      ctx.fillStyle = riskColor;
+      ctx.font = "900 36px sans-serif";
+      ctx.fillText(`${riskValStr}`, cardX + 25, curY + 70);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText("/ 10 (Probabilidade Avaliada pela Comissão)", cardX + 30 + ctx.measureText(riskValStr + " ").width + 15, curY + 70);
+
+      const barX = cardX + 25;
+      const barY = curY + 78;
+      const barW = cardW - 50;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, 8, 4);
+      ctx.fill();
+      const fillW = Math.max(8, (riskVal / 10) * barW);
+      ctx.fillStyle = riskColor;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, fillW, 8, 4);
+      ctx.fill();
+    }
+    ctx.restore();
+    curY += ratingsBoxH + 20;
+  }
+
+  // 5.1 BANNER DE RISCO / EM ANÁLISE (AVALIAÇÃO DA COMISSÃO TÉCNICA)
   if (hasRisk) {
     const isDanger = player.riskStatus === "risco" || player.riskLevel === "vermelho";
     const alertColor = isDanger ? "#ef4444" : "#facc15";
@@ -2094,6 +2304,12 @@ function copyPlayerReportText(playerId) {
     `Data/Hora de Emissão: ${new Date().toLocaleString("pt-BR")}`,
     `--------------------------------------`,
     `SITUAÇÃO DISCIPLINAR: ${warnings.length === 0 ? "100% REGULAR (Sem advertências)" : `${warnings.length} ADVERTÊNCIA(S)`}`,
+    ...(player.rating !== null && player.rating !== undefined ? [
+      `⭐ Nota de Desempenho: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10`
+    ] : []),
+    ...(player.exitRiskScore !== null && player.exitRiskScore !== undefined ? [
+      `📉 Chance / Risco de Saída do Time: ${Number(player.exitRiskScore).toFixed(1).replace('.', ',')} / 10`
+    ] : []),
     ...(player.riskStatus && player.riskStatus !== "regular" ? [
       (player.riskStatus === "risco" || player.riskLevel === "vermelho") ? "🚨 CORRE RISCO DE SAIR DO TIME" : "⚠️ ATLETA EM ANÁLISE",
       ...(player.riskReason ? [`Motivo: "${player.riskReason}"`] : []),
@@ -2146,6 +2362,16 @@ function renderAll(){
             ${parsed.number ? `<span style="background:#2e8b57;color:white;font-weight:bold;border-radius:6px;padding:2px 8px;font-size:12px;">#${esc(parsed.number)}</span>` : ""}
             <h3 style="margin:0;font-size:18px;">${esc(parsed.cleanName)}</h3>
             <span class="tag">${ws} advertência(s)</span>
+            ${(p.rating !== null && p.rating !== undefined) ? `
+              <span class="tag" style="background:#064e3b;color:#a7f3d0;border:1px solid #059669;font-weight:bold;">
+                ⭐ Nota: ${Number(p.rating).toFixed(1).replace('.', ',')}/10
+              </span>
+            ` : ''}
+            ${(p.exitRiskScore !== null && p.exitRiskScore !== undefined) ? `
+              <span class="tag" style="${Number(p.exitRiskScore) >= 7 ? 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;font-weight:bold;' : (Number(p.exitRiskScore) >= 4 ? 'background:#78350f;color:#fef08a;border:1px solid #f59e0b;font-weight:bold;' : 'background:#14532d;color:#86efac;border:1px solid #22c55e;')}">
+                📉 Risco Saída: ${Number(p.exitRiskScore).toFixed(1).replace('.', ',')}/10
+              </span>
+            ` : ''}
             ${hasRisk ? `
               <span class="tag" style="${isDanger ? 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;font-weight:bold;' : 'background:#78350f;color:#fef08a;border:1px solid #f59e0b;font-weight:bold;'}">
                 ${isDanger ? '🚨 CORRE RISCO DE SAIR' : '⚠️ EM ANÁLISE'}
@@ -2204,6 +2430,8 @@ function renderAll(){
           <p>${esc(v.desc)}</p>
         </div>
         <div class="actions">
+          <button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openVideoImageModal('${v.id}')">📸 Compartilhar Imagem</button>
+          <button onclick="copyVideoText('${v.id}')">📋 Copiar Texto</button>
           <button onclick="openVideoModal('${v.id}')">Editar</button>
           <button class="danger" onclick="deleteVideo('${v.id}')">Excluir</button>
         </div>
@@ -2243,3 +2471,617 @@ document.getElementById("exportBtn").onclick = () => {
 };
 
 boot();
+
+
+/* ==========================================================================
+   SISTEMA DE GERAÇÃO E COMPARTILHAMENTO DE IMAGENS DE VÍDEOS PROGRAMADOS
+   ========================================================================== */
+
+function getDayOfWeek(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr + "T12:00:00");
+  const days = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+  return days[d.getDay()] || "";
+}
+
+function wrapCanvasMultiLineText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 60) {
+  const rawParagraphs = String(text || "").split('\n');
+  let curY = y;
+  let linesCount = 0;
+
+  for (let p = 0; p < rawParagraphs.length; p++) {
+    const paragraph = rawParagraphs[p].trim();
+    if (!paragraph) {
+      curY += lineHeight * 0.6;
+      continue;
+    }
+    const words = paragraph.split(' ');
+    let line = '';
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxWidth && n > 0) {
+        linesCount++;
+        if (linesCount >= maxLines) {
+          ctx.fillText(line.trim() + '...', x, curY);
+          return curY + lineHeight;
+        }
+        ctx.fillText(line.trim(), x, curY);
+        line = words[n] + ' ';
+        curY += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    if (line.trim()) {
+      linesCount++;
+      ctx.fillText(line.trim(), x, curY);
+      curY += lineHeight;
+    }
+  }
+  return curY;
+}
+
+function measureMultiLineHeight(ctx, text, maxWidth, lineHeight) {
+  const rawParagraphs = String(text || "").split('\n');
+  let totalLines = 0;
+  let extraGaps = 0;
+
+  for (let p = 0; p < rawParagraphs.length; p++) {
+    const paragraph = rawParagraphs[p].trim();
+    if (!paragraph) {
+      extraGaps += lineHeight * 0.6;
+      continue;
+    }
+    const words = paragraph.split(' ');
+    let line = '';
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxWidth && n > 0) {
+        totalLines++;
+        line = words[n] + ' ';
+      } else {
+        line = testLine;
+      }
+    }
+    if (line.trim()) totalLines++;
+  }
+  return totalLines * lineHeight + extraGaps;
+}
+
+const VIDEO_THEMES = [
+  {
+    id: "gramado-eco",
+    name: "Gramado Oficial & Meio Ambiente",
+    badge: "🌿 COMUNICAÇÃO OFICIAL DO ELENCO • CIMY FC",
+    slogan: "Futebol, União e Preservação Ambiental",
+    bg1: "#052014",
+    bg2: "#0f3d26",
+    cardBg: "rgba(10, 32, 22, 0.88)",
+    border: "#2e8b57",
+    accent: "#4ade80",
+    accentLight: "#bbf7d0",
+    accentGold: "#facc15",
+    textMuted: "#a7f3d0",
+    drawDecorations: (ctx, W, H) => {
+      ctx.save();
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.35)";
+      ctx.lineWidth = 2;
+      drawEcoCorners(ctx, 42, 42, W - 84, H - 84, 45);
+      ctx.fillStyle = "rgba(74, 222, 128, 0.15)";
+      drawLeaf(ctx, 110, 110, 55, 24, 0.6);
+      drawLeaf(ctx, W - 110, 110, 55, 24, 2.5);
+      drawLeaf(ctx, 110, H - 110, 50, 22, -0.7);
+      drawLeaf(ctx, W - 110, H - 110, 50, 22, -2.4);
+      const grad = ctx.createRadialGradient(W / 2, 220, 10, W / 2, 220, 450);
+      grad.addColorStop(0, "rgba(46, 139, 87, 0.22)");
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  },
+  {
+    id: "cinema-estudio",
+    name: "Cimy Studios & Produção Audiovisual",
+    badge: "🎬 CIMY STUDIOS • PRODUÇÃO DE CONTEÚDO",
+    slogan: "Câmera, Ação e Talento no Gramado",
+    bg1: "#0b0f19",
+    bg2: "#161f36",
+    cardBg: "rgba(15, 23, 42, 0.90)",
+    border: "#38bdf8",
+    accent: "#38bdf8",
+    accentLight: "#bae6fd",
+    accentGold: "#fbbf24",
+    textMuted: "#94a3b8",
+    drawDecorations: (ctx, W, H) => {
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 2;
+      drawEcoCorners(ctx, 42, 42, W - 84, H - 84, 45);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+      for (let x = 70; x < W - 70; x += 55) {
+        ctx.fillRect(x, 48, 20, 12);
+        ctx.fillRect(x, H - 60, 20, 12);
+      }
+      const grad = ctx.createRadialGradient(W / 2, 200, 20, W / 2, 200, 480);
+      grad.addColorStop(0, "rgba(56, 189, 248, 0.18)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  },
+  {
+    id: "matchday-fogo",
+    name: "Matchday & Bastidores Quentes",
+    badge: "⚡ CONVOCAÇÃO DO ELENCO • CIMY FC",
+    slogan: "Foco Total, Pontualidade e Garra",
+    bg1: "#181408",
+    bg2: "#2d240c",
+    cardBg: "rgba(28, 22, 10, 0.90)",
+    border: "#f59e0b",
+    accent: "#fbbf24",
+    accentLight: "#fef08a",
+    accentGold: "#4ade80",
+    textMuted: "#cbd5e1",
+    drawDecorations: (ctx, W, H) => {
+      ctx.save();
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.4)";
+      ctx.lineWidth = 2.5;
+      drawEcoCorners(ctx, 42, 42, W - 84, H - 84, 45);
+      ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
+      drawAuroraSparkle(ctx, 120, 110, 22, "#fbbf24");
+      drawAuroraSparkle(ctx, W - 120, 110, 22, "#fbbf24");
+      drawAuroraSparkle(ctx, 120, H - 110, 20, "#fbbf24");
+      drawAuroraSparkle(ctx, W - 120, H - 110, 20, "#fbbf24");
+      const grad = ctx.createRadialGradient(W / 2, 200, 10, W / 2, 200, 450);
+      grad.addColorStop(0, "rgba(245, 158, 11, 0.18)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  },
+  {
+    id: "aguas-futuro",
+    name: "Preservação das Águas & Futuro",
+    badge: "💧 CIMY FC • SUSTENTABILIDADE & MÍDIA",
+    slogan: "Preservar Nossas Águas é Jogar com o Coração",
+    bg1: "#041a20",
+    bg2: "#0a3742",
+    cardBg: "rgba(7, 35, 42, 0.90)",
+    border: "#2dd4bf",
+    accent: "#2dd4bf",
+    accentLight: "#99f6e4",
+    accentGold: "#facc15",
+    textMuted: "#a7f3d0",
+    drawDecorations: (ctx, W, H) => {
+      ctx.save();
+      ctx.strokeStyle = "rgba(45, 212, 191, 0.4)";
+      ctx.lineWidth = 2;
+      drawEcoCorners(ctx, 42, 42, W - 84, H - 84, 45);
+      drawWaterDrop(ctx, 110, 110, 24, "#2dd4bf");
+      drawWaterDrop(ctx, W - 110, 110, 24, "#2dd4bf");
+      drawWaterDrop(ctx, 110, H - 110, 22, "#2dd4bf");
+      drawWaterDrop(ctx, W - 110, H - 110, 22, "#2dd4bf");
+      const grad = ctx.createRadialGradient(W / 2, 200, 10, W / 2, 200, 450);
+      grad.addColorStop(0, "rgba(45, 212, 191, 0.18)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+];
+
+let currentVideoThemeIndex = 0;
+let currentVideoId = null;
+
+async function renderVideoProgramCanvas(videoId, themeIndex = null) {
+  const v = data.videos.find(x => x.id === videoId);
+  if (!v) return null;
+
+  if (themeIndex === null) {
+    themeIndex = 0;
+  }
+  currentVideoThemeIndex = themeIndex % VIDEO_THEMES.length;
+  currentVideoId = videoId;
+  const theme = VIDEO_THEMES[currentVideoThemeIndex];
+
+  const W = 1080;
+  const cardX = 65;
+  const cardW = W - 130;
+
+  // Medição da altura dinâmica necessária para descrição e título
+  const tempCanvas = document.createElement("canvas");
+  const tempCtx = tempCanvas.getContext("2d");
+  tempCtx.font = "24px sans-serif";
+  const descHeightCalculated = measureMultiLineHeight(tempCtx, v.desc || "Orientações e roteiro serão informados pela comissão técnica no grupo.", cardW - 70, 36);
+  const descBoxH = Math.max(160, descHeightCalculated + 95);
+
+  tempCtx.font = "bold 34px sans-serif";
+  const titleHeightCalculated = measureMultiLineHeight(tempCtx, v.title, cardW - 80, 46);
+  const titleBoxH = Math.max(150, titleHeightCalculated + 85);
+
+  const neededH = 260 + titleBoxH + 155 + 105 + descBoxH + 175 + 130 + 100;
+  const H = Math.max(1350, neededH);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  // 1. Fundo com degradê temático
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, theme.bg1);
+  bgGrad.addColorStop(0.5, theme.bg2);
+  bgGrad.addColorStop(1, theme.bg1);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Decorações vetoriais do tema
+  theme.drawDecorations(ctx, W, H);
+
+  // 3. Moldura dupla elegante
+  ctx.save();
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(30, 30, W - 60, H - 60);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(42, 42, W - 84, H - 84);
+  ctx.restore();
+
+  // 4. Cabeçalho Oficial
+  ctx.save();
+  ctx.fillStyle = theme.accent;
+  ctx.font = "bold 20px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(theme.badge, W / 2, 85);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 52px sans-serif";
+  ctx.fillText("⚽ CIMY FC", W / 2, 145);
+
+  ctx.fillStyle = theme.accentLight;
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText("PROGRAMAÇÃO DE VÍDEO DO ELENCO", W / 2, 185);
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(120, 215);
+  ctx.lineTo(W - 120, 215);
+  ctx.stroke();
+  ctx.restore();
+
+  let curY = 245;
+
+  // 5. Card do Título do Vídeo
+  ctx.save();
+  ctx.fillStyle = theme.cardBg;
+  ctx.beginPath();
+  ctx.roundRect(cardX, curY, cardW, titleBoxH, 18);
+  ctx.fill();
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = theme.accent;
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("🎬 TÍTULO / TEMA DA GRAVAÇÃO", cardX + 35, curY + 40);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px sans-serif";
+  wrapCanvasMultiLineText(ctx, v.title, cardX + 35, curY + 85, cardW - 70, 46, 8);
+  ctx.restore();
+
+  curY += titleBoxH + 20;
+
+  // 6. Bloco de Cronograma (Data e Horário em 2 Colunas Lado a Lado)
+  const schedH = 135;
+  const colW = (cardW - 20) / 2;
+
+  // Coluna 1: Data
+  ctx.save();
+  ctx.fillStyle = theme.cardBg;
+  ctx.beginPath();
+  ctx.roundRect(cardX, curY, colW, schedH, 16);
+  ctx.fill();
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = theme.accent;
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("📅 DATA PROGRAMADA", cardX + 25, curY + 38);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 36px sans-serif";
+  ctx.fillText(fmtDate(v.date), cardX + 25, curY + 82);
+
+  const dow = getDayOfWeek(v.date);
+  if (dow) {
+    ctx.fillStyle = theme.accentGold;
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(dow.toUpperCase(), cardX + 25, curY + 114);
+  }
+  ctx.restore();
+
+  // Coluna 2: Horário
+  const col2X = cardX + colW + 20;
+  ctx.save();
+  ctx.fillStyle = theme.cardBg;
+  ctx.beginPath();
+  ctx.roundRect(col2X, curY, colW, schedH, 16);
+  ctx.fill();
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = theme.accent;
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("⏰ HORÁRIO MARCADO", col2X + 25, curY + 38);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 36px sans-serif";
+  ctx.fillText(v.time ? `${v.time}h` : "A definir", col2X + 25, curY + 82);
+
+  ctx.fillStyle = theme.accentLight;
+  ctx.font = "italic 18px sans-serif";
+  ctx.fillText("Chegar com 15 min de antecedência", col2X + 25, curY + 114);
+  ctx.restore();
+
+  curY += schedH + 20;
+
+  // 7. Status do Vídeo e Linha do Tempo de Produção
+  const statusH = 88;
+  const statusColors = {
+    "Ideia": { text: "💡 IDEIA EM PLANEJAMENTO", color: "#facc15", bg: "rgba(250, 204, 21, 0.2)", border: "#eab308" },
+    "Gravando": { text: "🎥 GRAVAÇÃO PROGRAMADA / EM ANDAMENTO", color: "#fb923c", bg: "rgba(251, 146, 60, 0.2)", border: "#f97316" },
+    "Editando": { text: "✂️ FASE DE MONTAGEM & EDIÇÃO", color: "#c084fc", bg: "rgba(192, 132, 252, 0.2)", border: "#a855f7" },
+    "Pronto": { text: "🔥 PRONTO PARA POSTAR / DIVULGAR", color: "#4ade80", bg: "rgba(74, 222, 128, 0.2)", border: "#22c55e" },
+    "Publicado": { text: "🚀 VÍDEO PUBLICADO NAS REDES", color: "#38bdf8", bg: "rgba(56, 189, 248, 0.2)", border: "#0ea5e9" }
+  };
+  const st = statusColors[v.status] || { text: `STATUS: ${v.status.toUpperCase()}`, color: theme.accent, bg: "rgba(255,255,255,0.1)", border: theme.border };
+
+  ctx.save();
+  ctx.fillStyle = st.bg;
+  ctx.beginPath();
+  ctx.roundRect(cardX, curY, cardW, statusH, 14);
+  ctx.fill();
+  ctx.strokeStyle = st.border;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = st.color;
+  ctx.font = "900 24px sans-serif";
+  ctx.fillText(st.text, cardX + 30, curY + 52);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+  ctx.font = "bold 17px sans-serif";
+  ctx.fillText("CONTEÚDO CIMY FC", cardX + cardW - 30, curY + 52);
+  ctx.restore();
+
+  curY += statusH + 20;
+
+  // 8. Card de Descrição, Roteiro e Orientações para o Elenco
+  ctx.save();
+  ctx.fillStyle = theme.cardBg;
+  ctx.beginPath();
+  ctx.roundRect(cardX, curY, cardW, descBoxH, 18);
+  ctx.fill();
+  ctx.strokeStyle = theme.border;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = theme.accent;
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("📝 ROTEIRO, CENAS & ORIENTAÇÕES AO ELENCO", cardX + 35, curY + 42);
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cardX + 35, curY + 56);
+  ctx.lineTo(cardX + cardW - 35, curY + 56);
+  ctx.stroke();
+
+  ctx.fillStyle = "#f1f5f9";
+  ctx.font = "24px sans-serif";
+  const descText = v.desc ? v.desc : "Nenhuma instrução especial registrada. Comparecer pronto para gravação!";
+  wrapCanvasMultiLineText(ctx, descText, cardX + 35, curY + 98, cardW - 70, 36, 40);
+  ctx.restore();
+
+  curY += descBoxH + 20;
+
+  // 9. Card de Aviso Geral ao Elenco
+  const castH = 160;
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.beginPath();
+  ctx.roundRect(cardX, curY, cardW, castH, 16);
+  ctx.fill();
+  ctx.strokeStyle = theme.accentGold;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = theme.accentGold;
+  ctx.font = "900 20px sans-serif";
+  ctx.fillText("📢 AVISO GERAL AO GRUPO DO ELENCO", cardX + 30, curY + 38);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("• Pontualidade é indispensável: compareça no horário marcado;", cardX + 30, curY + 74);
+  ctx.fillText("• Uniforme oficial do Cimy FC completo e chuteiras prontas;", cardX + 30, curY + 104);
+  ctx.fillText("• Avisar a comissão com antecedência caso ocorra algum imprevisto.", cardX + 30, curY + 134);
+  ctx.restore();
+
+  curY += castH + 20;
+
+  // 10. Compromisso com o Meio Ambiente
+  const envH = 115;
+  const envY = Math.max(curY, H - 245);
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.roundRect(cardX, envY, cardW, envH, 14);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.3)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = theme.accentLight;
+  ctx.font = "bold 20px sans-serif";
+  ctx.fillText("🌱 CIMY FC • FUTEBOL COM CONSCIÊNCIA AMBIENTAL", W / 2, envY + 38);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "17px sans-serif";
+  ctx.fillText("Jogamos limpo dentro de campo e preservamos a natureza fora dele.", W / 2, envY + 68);
+  ctx.fillStyle = theme.textMuted;
+  ctx.font = "italic 15px sans-serif";
+  ctx.fillText("Preservação das Águas • Sustentabilidade • Respeito ao Coletivo", W / 2, envY + 94);
+  ctx.restore();
+
+  // 11. Rodapé Oficial
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+  ctx.font = "15px sans-serif";
+  ctx.fillText("Documento Oficial de Programação • Cimy FC Gestão Esportiva & Mídia", W / 2, H - 65);
+  ctx.fillText("Gerado pelo Sistema Cimy FC • Compartilhar no Grupo do Elenco", W / 2, H - 42);
+  ctx.restore();
+
+  return {
+    canvas,
+    videoTitle: v.title,
+    themeName: theme.name,
+    themeIndex
+  };
+}
+
+async function openVideoImageModal(videoId) {
+  const result = await renderVideoProgramCanvas(videoId, currentVideoThemeIndex);
+  if (!result) return alert("Vídeo não encontrado.");
+
+  const dataUrl = result.canvas.toDataURL("image/png");
+
+  modal("Programação de Vídeo — Foto para o Elenco", `
+    <div style="text-align:center;margin-bottom:12px;">
+      <p style="margin-bottom:8px;font-size:14px;color:#a3e635;">
+        🎬 <strong>Estilo Visual Aplicado:</strong> <span id="videoThemeLabel">${esc(result.themeName)}</span> <span id="videoThemeCounter" style="opacity:0.85;font-size:12px;">(${currentVideoThemeIndex + 1} de ${VIDEO_THEMES.length})</span>
+      </p>
+      <div style="max-height:480px;overflow-y:auto;border-radius:12px;border:2px solid #2e8b57;display:inline-block;box-shadow:0 8px 30px rgba(0,0,0,0.5);">
+        <img id="videoPreviewImg" src="${dataUrl}" alt="Vídeo ${esc(result.videoTitle)}" style="width:100%;max-width:380px;height:auto;display:block;">
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;">
+      <button class="secondary" style="background:#1e3a1e;color:#86efac;border-color:#2e8b57;" onclick="cycleVideoTheme('${videoId}')">
+        🎲 Mudar Estilo (${currentVideoThemeIndex + 1}/${VIDEO_THEMES.length})
+      </button>
+      <button class="primary" style="background:#2e8b57;" onclick="shareVideoImage('${videoId}')">
+        📲 Compartilhar Imagem
+      </button>
+      <button class="secondary" onclick="downloadVideoImage('${videoId}')">
+        💾 Salvar / Baixar Imagem
+      </button>
+      <button class="secondary" onclick="copyVideoText('${videoId}')">
+        📋 Copiar Texto do Vídeo
+      </button>
+      <button class="secondary" onclick="closeModal()">
+        Fechar
+      </button>
+    </div>
+  `);
+}
+
+async function cycleVideoTheme(videoId) {
+  const nextIdx = (currentVideoThemeIndex + 1) % VIDEO_THEMES.length;
+  const result = await renderVideoProgramCanvas(videoId, nextIdx);
+  if (!result) return;
+  const img = document.getElementById("videoPreviewImg");
+  if (img) img.src = result.canvas.toDataURL("image/png");
+  const label = document.getElementById("videoThemeLabel");
+  if (label) label.textContent = result.themeName;
+  const counter = document.getElementById("videoThemeCounter");
+  if (counter) counter.textContent = `(${currentVideoThemeIndex + 1} de ${VIDEO_THEMES.length})`;
+  const btn = document.querySelector('button[onclick*="cycleVideoTheme"]');
+  if (btn) btn.textContent = `🎲 Mudar Estilo (${currentVideoThemeIndex + 1}/${VIDEO_THEMES.length})`;
+}
+
+async function shareVideoImage(videoId) {
+  const result = await renderVideoProgramCanvas(videoId, currentVideoThemeIndex);
+  if (!result) return alert("Erro ao gerar imagem do vídeo.");
+
+  const cleanSlug = result.videoTitle.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const fileName = `cimyfc-video-${cleanSlug || "programado"}.png`;
+
+  result.canvas.toBlob(async (blob) => {
+    if (!blob) return alert("Erro ao processar imagem.");
+    const file = new File([blob], fileName, { type: "image/png" });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: `Programação de Vídeo — ${result.videoTitle}`,
+          text: `⚽ Programação de Vídeo Cimy FC — ${result.videoTitle}`,
+          files: [file]
+        });
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        console.warn("Erro ao compartilhar arquivo:", err);
+      }
+    }
+
+    // Se compartilhamento não estiver ativo no navegador, faz o download direto
+    downloadVideoImage(videoId);
+  }, "image/png");
+}
+
+async function downloadVideoImage(videoId) {
+  const result = await renderVideoProgramCanvas(videoId, currentVideoThemeIndex);
+  if (!result) return alert("Erro ao gerar imagem.");
+
+  const cleanSlug = result.videoTitle.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const fileName = `cimyfc-video-${cleanSlug || "programado"}.png`;
+
+  const link = document.createElement("a");
+  link.download = fileName;
+  link.href = result.canvas.toDataURL("image/png");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function copyVideoText(videoId) {
+  const v = data.videos.find(x => x.id === videoId);
+  if (!v) return alert("Vídeo não encontrado.");
+  const dow = getDayOfWeek(v.date);
+  const text = [
+    `⚽ *CIMY FC — VÍDEO PROGRAMADO* 🎬`,
+    `📌 *Título:* ${v.title}`,
+    `📅 *Data:* ${fmtDate(v.date)}${dow ? ` (${dow})` : ""}`,
+    `⏰ *Horário:* ${v.time ? v.time + "h" : "A definir"}`,
+    `🎯 *Status:* ${v.status}`,
+    ...(v.desc ? [``, `📝 *Roteiro / Orientações:*`, `${v.desc}`] : []),
+    ``,
+    `📢 *Atenção elenco:* Cheguem no horário e uniformizados!`,
+    `🌱 *Cimy FC:* Futebol e Consciência Ambiental`
+  ].join("\n");
+
+  navigator.clipboard.writeText(text).then(() => {
+    alert("Texto da programação do vídeo copiado! Pode colar no grupo do WhatsApp.");
+  }).catch(() => {
+    alert("Não foi possível copiar o texto automaticamente.");
+  });
+}
