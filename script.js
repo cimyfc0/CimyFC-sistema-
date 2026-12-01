@@ -198,11 +198,15 @@ async function savePlayer(id){
 
   if(id){
     const p = data.players.find(x => x.id === id);
-    if(p) p.name = finalName;
+    if(p) {
+      p.name = finalName;
+      p.photo = currentEditingPlayerPhoto || null;
+    }
   } else {
     data.players.push({
       id: crypto.randomUUID(),
       name: finalName,
+      photo: currentEditingPlayerPhoto || null,
       createdAt: new Date().toISOString()
     });
   }
@@ -454,19 +458,110 @@ function closeModal(){
   document.getElementById("modal").classList.add("hidden");
 }
 
+let currentEditingPlayerPhoto = null;
+
+function handlePlayerPhotoUpload(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("Por favor, selecione um arquivo de imagem válido (JPG, PNG ou WEBP).");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const rawData = e.target.result;
+    const img = new Image();
+    img.onload = function() {
+      const maxDim = 400;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      currentEditingPlayerPhoto = c.toDataURL("image/jpeg", 0.85);
+      updatePhotoModalPreview();
+    };
+    img.src = rawData;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeEditingPlayerPhoto() {
+  currentEditingPlayerPhoto = null;
+  updatePhotoModalPreview();
+}
+
+function updatePhotoModalPreview() {
+  const previewDiv = document.getElementById("playerPhotoPreviewContainer");
+  if (!previewDiv) return;
+  if (currentEditingPlayerPhoto) {
+    previewDiv.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img src="${currentEditingPlayerPhoto}" alt="Foto do atleta" style="width:75px;height:75px;border-radius:12px;object-fit:cover;border:2px solid #2e8b57;box-shadow:0 3px 10px rgba(0,0,0,0.4);display:block;">
+        <div>
+          <div style="font-size:13px;color:#4ade80;font-weight:bold;margin-bottom:4px;">✓ Foto do rosto pronta</div>
+          <button type="button" class="secondary" style="font-size:12px;padding:4px 10px;border-color:#ef4444;color:#ef4444;" onclick="removeEditingPlayerPhoto()">🗑️ Remover Foto</button>
+        </div>
+      </div>
+    `;
+  } else {
+    previewDiv.innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:75px;height:75px;border-radius:12px;background:#0f172a;border:2px dashed #475569;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:30px;">
+          👤
+        </div>
+        <div>
+          <div style="font-size:13px;color:#94a3b8;font-weight:bold;">Nenhuma foto selecionada</div>
+          <div style="font-size:11px;color:#64748b;">A foto aparecerá no time e no relatório estilo currículo.</div>
+        </div>
+      </div>
+    `;
+  }
+}
+
 function openPlayerModal(id = null){
   const p = id ? data.players.find(x => x.id === id) : null;
   const parsed = p ? parsePlayer(p.name) : { cleanName: "", number: "" };
+  currentEditingPlayerPhoto = p ? (p.photo || null) : null;
+
   modal(id ? "Editar jogador" : "Adicionar jogador", `
     <label>Nome do jogador</label>
     <input id="fName" value="${esc(parsed.cleanName)}" placeholder="Ex.: Ícaro">
+    
     <label>Número da camisa (opcional)</label>
     <input id="fNumber" type="number" min="0" max="99" value="${esc(parsed.number)}" placeholder="Ex.: 10">
+
+    <label style="margin-top:14px;display:block;font-weight:bold;">Foto do Rosto (Identificação do Atleta)</label>
+    <div id="playerPhotoPreviewContainer" style="margin-bottom:12px;background:#0f172a;padding:10px;border-radius:10px;border:1px solid #334155;"></div>
+
+    <div style="margin-bottom:16px;">
+      <label for="fPhotoInput" style="display:inline-flex;align-items:center;gap:6px;padding:9px 15px;background:#2e8b57;color:#fff;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;">
+        📷 Escolher Foto do Rosto
+      </label>
+      <input id="fPhotoInput" type="file" accept="image/*" onchange="handlePlayerPhotoUpload(event)" style="display:none;">
+      <small style="display:block;color:#94a3b8;margin-top:6px;font-size:12px;">Dica: fotos nítidas do rosto ficam perfeitas estilo currículo no relatório.</small>
+    </div>
+
     <div class="form-actions">
       <button class="secondary" onclick="closeModal()">Cancelar</button>
       <button class="primary" onclick="savePlayer('${id || ""}')">Salvar</button>
     </div>
   `);
+
+  updatePhotoModalPreview();
 }
 
 
@@ -482,13 +577,20 @@ function openPlayerRiskModal(playerId) {
   const currentLevel = p.riskLevel || (currentStatus === "risco" ? "vermelho" : (currentStatus === "analise" ? "amarelo" : "verde"));
 
   modal(`Avaliação Disciplinar — ${esc(parsed.cleanName)}`, `
-    <div style="background:#1e293b;padding:12px;border-radius:10px;margin-bottom:14px;border:1px solid #334155;">
-      <p style="margin:0 0 6px 0;font-size:14px;color:#cbd5e1;">
-        👤 <strong>Atleta:</strong> ${esc(parsed.cleanName)} ${parsed.number ? `(#${esc(parsed.number)})` : ""}
-      </p>
-      <p style="margin:0;font-size:13px;color:#94a3b8;">
-        Exclusivo para administradores: defina se o atleta está sob observação (em análise) ou corre risco iminente de desligamento do clube.
-      </p>
+    <div style="background:#1e293b;padding:12px;border-radius:10px;margin-bottom:14px;border:1px solid #334155;display:flex;align-items:center;gap:12px;">
+      ${p.photo ? `
+        <img src="${p.photo}" alt="${esc(parsed.cleanName)}" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:2px solid #2e8b57;flex-shrink:0;">
+      ` : `
+        <div style="width:52px;height:52px;border-radius:10px;background:#0f172a;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:24px;flex-shrink:0;border:1px solid #334155;">👤</div>
+      `}
+      <div style="flex:1;">
+        <p style="margin:0 0 4px 0;font-size:14px;color:#cbd5e1;">
+          👤 <strong>Atleta:</strong> ${esc(parsed.cleanName)} ${parsed.number ? `(#${esc(parsed.number)})` : ""}
+        </p>
+        <p style="margin:0;font-size:12px;color:#94a3b8;">
+          Exclusivo para administradores: defina se o atleta está sob observação (em análise) ou corre risco iminente de desligamento do clube.
+        </p>
+      </div>
     </div>
 
     <label style="font-weight:bold;margin-bottom:6px;display:block;">Situação do Jogador</label>
@@ -1054,7 +1156,42 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
 let currentReportThemeIndex = 0;
 let currentReportPlayerId = null;
 
-function renderPlayerReportCanvas(playerId, themeIndex = null) {
+function loadPlayerPhoto(src) {
+  return new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function drawImageCover(ctx, img, x, y, w, h, radius = 16) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+
+  const imgW = img.naturalWidth || img.width;
+  const imgH = img.naturalHeight || img.height;
+  const targetAspect = w / h;
+  const srcAspect = imgW / imgH;
+
+  let sx = 0, sy = 0, sw = imgW, sh = imgH;
+  if (srcAspect > targetAspect) {
+    sw = imgH * targetAspect;
+    sx = (imgW - sw) / 2;
+  } else {
+    sh = imgW / targetAspect;
+    sy = Math.max(0, (imgH - sh) * 0.25);
+  }
+
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  ctx.restore();
+}
+
+async function renderPlayerReportCanvas(playerId, themeIndex = null) {
   const player = data.players.find(p => p.id === playerId);
   if (!player) return null;
 
@@ -1071,13 +1208,18 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
     .filter(w => w.playerId === playerId)
     .sort((a, b) => new Date(b.postedAt || b.date) - new Date(a.postedAt || a.date));
 
-  // Dimensões do Canvas (calculadas para acomodar com folga o banner de análise/risco e advertências)
+  // Carrega a foto do atleta caso exista
+  const playerImg = player.photo ? await loadPlayerPhoto(player.photo) : null;
+  const hasPhoto = Boolean(playerImg);
+
+  // Dimensões do Canvas (calculadas para acomodar com folga a foto, banner de análise/risco e advertências)
   const W = 1080;
   const hasRisk = player.riskStatus && player.riskStatus !== "regular";
   const alertBoxH = hasRisk ? (player.riskReason ? 155 : 120) : 0;
   const warningsCount = Math.min(warnings.length, 3);
   const warningsBoxH = warnings.length === 0 ? 260 : (warningsCount * 200 + 35);
-  const neededH = 485 + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
+  const cardH = hasPhoto ? 225 : 210;
+  const neededH = 275 + cardH + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
   const H = Math.max(1440, neededH);
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -1132,11 +1274,10 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.stroke();
   ctx.restore();
 
-  // 5. CARD PRINCIPAL DO ATLETA
+  // 5. CARD PRINCIPAL DO ATLETA (ESTILO CURRÍCULO COM FOTO OU NORMAL)
   const cardX = 65;
   const cardY = 245;
   const cardW = W - 130;
-  const cardH = 210;
 
   ctx.save();
   ctx.fillStyle = theme.cardBg;
@@ -1147,36 +1288,114 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Nome do jogador
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "900 48px sans-serif";
-  ctx.fillText(parsed.cleanName.toUpperCase(), cardX + 35, cardY + 70);
-
-  // Número da camisa
-  if (parsed.number) {
-    const numText = `CAMISA #${parsed.number}`;
-    ctx.font = "bold 24px sans-serif";
-    const numWidth = ctx.measureText(numText).width;
-    ctx.fillStyle = theme.accent;
-    ctx.beginPath();
-    ctx.roundRect(cardX + 35, cardY + 95, numWidth + 24, 38, 10);
-    ctx.fill();
-    ctx.fillStyle = "#000000";
-    ctx.fillText(numText, cardX + 47, cardY + 122);
-  } else {
-    ctx.fillStyle = theme.textMuted;
-    ctx.font = "italic 22px sans-serif";
-    ctx.fillText("Atleta Oficial do Elenco", cardX + 35, cardY + 120);
-  }
-
-  // Data e hora de emissão do relatório
   const now = new Date();
   const emitDateStr = now.toLocaleDateString("pt-BR");
   const emitTimeStr = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  ctx.fillStyle = theme.textMuted;
-  ctx.font = "20px sans-serif";
-  ctx.fillText(`📅 Relatório emitido em: ${emitDateStr} às ${emitTimeStr}`, cardX + 35, cardY + 175);
+
+  if (hasPhoto) {
+    // --- LAYOUT COM FOTO (ESTILO CURRÍCULO / PASSAPORTE ESPORTIVO) ---
+    const photoX = cardX + 25;
+    const photoY = cardY + 20;
+    const photoW = 145;
+    const photoH = 185;
+
+    // Fundo escuro para a foto
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.roundRect(photoX, photoY, photoW, photoH, 14);
+    ctx.fill();
+
+    // Desenha a foto com corte inteligente
+    drawImageCover(ctx, playerImg, photoX, photoY, photoW, photoH, 14);
+
+    // Borda nobre com a cor de destaque do tema
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(photoX, photoY, photoW, photoH, 14);
+    ctx.stroke();
+
+    // Selo "FOTO OFICIAL" na base da foto
+    ctx.fillStyle = "rgba(10, 15, 25, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(photoX + 10, photoY + photoH - 24, photoW - 20, 18, 5);
+    ctx.fill();
+    ctx.fillStyle = theme.accentLight;
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("FOTO OFICIAL", photoX + photoW / 2, photoY + photoH - 11);
+
+    // Textos do Atleta ao lado da foto
+    const textX = photoX + photoW + 25;
+    ctx.textAlign = "left";
+
+    // Tag superior
+    ctx.fillStyle = theme.accent;
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("FICHA OFICIAL DO ATLETA", textX, cardY + 45);
+
+    // Nome do jogador (com auto-ajuste de tamanho caso seja longo)
+    let nameFontSize = 38;
+    ctx.font = `900 ${nameFontSize}px sans-serif`;
+    const maxNameW = cardW - (textX - cardX) - 270;
+    while (ctx.measureText(parsed.cleanName.toUpperCase()).width > maxNameW && nameFontSize > 22) {
+      nameFontSize -= 2;
+      ctx.font = `900 ${nameFontSize}px sans-serif`;
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(parsed.cleanName.toUpperCase(), textX, cardY + 90);
+
+    // Número da camisa
+    if (parsed.number) {
+      const numText = `CAMISA #${parsed.number}`;
+      ctx.font = "bold 20px sans-serif";
+      const numWidth = ctx.measureText(numText).width;
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.roundRect(textX, cardY + 110, numWidth + 20, 32, 8);
+      ctx.fill();
+      ctx.fillStyle = "#000000";
+      ctx.fillText(numText, textX + 10, cardY + 133);
+    } else {
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = "italic 19px sans-serif";
+      ctx.fillText("Atleta Oficial do Elenco", textX, cardY + 130);
+    }
+
+    // Data e hora de emissão
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = "17px sans-serif";
+    ctx.fillText(`📅 Emitido em: ${emitDateStr} às ${emitTimeStr}`, textX, cardY + 185);
+
+  } else {
+    // --- LAYOUT NORMAL (SEM FOTO) ---
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 48px sans-serif";
+    ctx.fillText(parsed.cleanName.toUpperCase(), cardX + 35, cardY + 70);
+
+    // Número da camisa
+    if (parsed.number) {
+      const numText = `CAMISA #${parsed.number}`;
+      ctx.font = "bold 24px sans-serif";
+      const numWidth = ctx.measureText(numText).width;
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.roundRect(cardX + 35, cardY + 95, numWidth + 24, 38, 10);
+      ctx.fill();
+      ctx.fillStyle = "#000000";
+      ctx.fillText(numText, cardX + 47, cardY + 122);
+    } else {
+      ctx.fillStyle = theme.textMuted;
+      ctx.font = "italic 22px sans-serif";
+      ctx.fillText("Atleta Oficial do Elenco", cardX + 35, cardY + 120);
+    }
+
+    // Data e hora de emissão do relatório
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = "20px sans-serif";
+    ctx.fillText(`📅 Relatório emitido em: ${emitDateStr} às ${emitTimeStr}`, cardX + 35, cardY + 175);
+  }
 
   // Selo de status disciplinar (à direita no card)
   const isClean = warnings.length === 0;
@@ -1201,7 +1420,7 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.restore();
 
   // 5.1 BANNER DE RISCO / EM ANÁLISE (AVALIAÇÃO DA COMISSÃO TÉCNICA)
-  let curY = 475;
+  let curY = cardY + cardH + 20;
   if (hasRisk) {
     const isDanger = player.riskStatus === "risco" || player.riskLevel === "vermelho";
     const alertColor = isDanger ? "#ef4444" : "#facc15";
@@ -1413,10 +1632,10 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
 
 /* --- Modal e Ações de Compartilhar / Salvar Foto --- */
 
-function openPlayerReportModal(playerId) {
+async function openPlayerReportModal(playerId) {
   // Escolhe aleatoriamente um tema dos 5 ambientais
   const randomThemeIdx = Math.floor(Math.random() * ECO_THEMES.length);
-  const result = renderPlayerReportCanvas(playerId, randomThemeIdx);
+  const result = await renderPlayerReportCanvas(playerId, randomThemeIdx);
   if (!result) return alert("Jogador não encontrado.");
 
   const dataUrl = result.canvas.toDataURL("image/png");
@@ -1450,10 +1669,10 @@ function openPlayerReportModal(playerId) {
   `);
 }
 
-function cycleReportTheme(playerId) {
+async function cycleReportTheme(playerId) {
   // Alterna para o próximo tema ecológico de forma cíclica ou aleatória
   const nextThemeIdx = (currentReportThemeIndex + 1) % ECO_THEMES.length;
-  const result = renderPlayerReportCanvas(playerId, nextThemeIdx);
+  const result = await renderPlayerReportCanvas(playerId, nextThemeIdx);
   if (!result) return;
   const img = document.getElementById("reportPreviewImg");
   if (img) {
@@ -1467,7 +1686,7 @@ function cycleReportTheme(playerId) {
 }
 
 async function sharePlayerReportImage(playerId) {
-  const result = renderPlayerReportCanvas(playerId, currentReportThemeIndex);
+  const result = await renderPlayerReportCanvas(playerId, currentReportThemeIndex);
   if (!result) return alert("Erro ao gerar foto do relatório.");
 
   const cleanNameSlug = result.playerName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -1496,8 +1715,8 @@ async function sharePlayerReportImage(playerId) {
   }, "image/png");
 }
 
-function downloadPlayerReportImage(playerId) {
-  const result = renderPlayerReportCanvas(playerId, currentReportThemeIndex);
+async function downloadPlayerReportImage(playerId) {
+  const result = await renderPlayerReportCanvas(playerId, currentReportThemeIndex);
   if (!result) return alert("Erro ao gerar foto.");
 
   const cleanNameSlug = result.playerName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -1560,29 +1779,41 @@ function renderAll(){
     const parsed = parsePlayer(p.name);
     const hasRisk = p.riskStatus === "risco" || p.riskStatus === "analise";
     const isDanger = p.riskStatus === "risco" || p.riskLevel === "vermelho";
+    const hasPhoto = Boolean(p.photo);
 
     return `<div class="item" style="${hasRisk ? (isDanger ? 'border-left: 6px solid #ef4444; background: rgba(239, 68, 68, 0.06);' : 'border-left: 6px solid #f59e0b; background: rgba(245, 158, 11, 0.06);') : ''}">
-      <div style="flex:1;">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
-          ${parsed.number ? `<span style="background:#2e8b57;color:white;font-weight:bold;border-radius:6px;padding:2px 8px;font-size:12px;">#${esc(parsed.number)}</span>` : ""}
-          <h3 style="margin:0;font-size:18px;">${esc(parsed.cleanName)}</h3>
-          <span class="tag">${ws} advertência(s)</span>
+      <div style="display:flex;gap:14px;align-items:flex-start;flex:1;min-width:0;">
+        ${hasPhoto ? `
+          <div style="flex-shrink:0;">
+            <img src="${p.photo}" alt="${esc(parsed.cleanName)}" style="width:68px;height:68px;border-radius:12px;object-fit:cover;border:2px solid #2e8b57;box-shadow:0 3px 10px rgba(0,0,0,0.35);display:block;">
+          </div>
+        ` : `
+          <div style="flex-shrink:0;width:68px;height:68px;border-radius:12px;background:#1e293b;border:2px dashed #475569;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:28px;">
+            👤
+          </div>
+        `}
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+            ${parsed.number ? `<span style="background:#2e8b57;color:white;font-weight:bold;border-radius:6px;padding:2px 8px;font-size:12px;">#${esc(parsed.number)}</span>` : ""}
+            <h3 style="margin:0;font-size:18px;">${esc(parsed.cleanName)}</h3>
+            <span class="tag">${ws} advertência(s)</span>
+            ${hasRisk ? `
+              <span class="tag" style="${isDanger ? 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;font-weight:bold;' : 'background:#78350f;color:#fef08a;border:1px solid #f59e0b;font-weight:bold;'}">
+                ${isDanger ? '🚨 CORRE RISCO DE SAIR' : '⚠️ EM ANÁLISE'}
+              </span>
+            ` : ''}
+          </div>
+
           ${hasRisk ? `
-            <span class="tag" style="${isDanger ? 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;font-weight:bold;' : 'background:#78350f;color:#fef08a;border:1px solid #f59e0b;font-weight:bold;'}">
-              ${isDanger ? '🚨 CORRE RISCO DE SAIR' : '⚠️ EM ANÁLISE'}
-            </span>
+            <div style="margin:6px 0 8px 0;padding:8px 12px;border-radius:8px;background:${isDanger ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)'};border:1px solid ${isDanger ? 'rgba(239,68,68,0.35)' : 'rgba(245,158,11,0.35)'};">
+              <div style="font-weight:bold;font-size:13px;color:${isDanger ? '#f87171' : '#fbbf24'};display:flex;align-items:center;gap:6px;">
+                <span>${isDanger ? '🚨 Risco Crítico de Saída do Time' : '⚠️ Atleta sob Análise da Comissão Técnica'}</span>
+              </div>
+              ${p.riskReason ? `<div style="font-size:13px;color:#e2e8f0;margin-top:4px;"><strong>Motivo:</strong> ${esc(p.riskReason)}</div>` : ''}
+              ${p.riskUpdatedAt ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px;">Registrado em: ${new Date(p.riskUpdatedAt).toLocaleString('pt-BR')} por ${esc(p.riskUpdatedBy || 'Administração')}</div>` : ''}
+            </div>
           ` : ''}
         </div>
-
-        ${hasRisk ? `
-          <div style="margin:6px 0 8px 0;padding:8px 12px;border-radius:8px;background:${isDanger ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)'};border:1px solid ${isDanger ? 'rgba(239,68,68,0.35)' : 'rgba(245,158,11,0.35)'};">
-            <div style="font-weight:bold;font-size:13px;color:${isDanger ? '#f87171' : '#fbbf24'};display:flex;align-items:center;gap:6px;">
-              <span>${isDanger ? '🚨 Risco Crítico de Saída do Time' : '⚠️ Atleta sob Análise da Comissão Técnica'}</span>
-            </div>
-            ${p.riskReason ? `<div style="font-size:13px;color:#e2e8f0;margin-top:4px;"><strong>Motivo:</strong> ${esc(p.riskReason)}</div>` : ''}
-            ${p.riskUpdatedAt ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px;">Registrado em: ${new Date(p.riskUpdatedAt).toLocaleString('pt-BR')} por ${esc(p.riskUpdatedBy || 'Administração')}</div>` : ''}
-          </div>
-        ` : ''}
       </div>
       <div class="actions" style="display:flex;flex-wrap:wrap;gap:6px;">
         <button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openPlayerReportModal('${p.id}')">📸 Foto Relatório</button>
