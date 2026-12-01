@@ -469,6 +469,113 @@ function openPlayerModal(id = null){
   `);
 }
 
+
+/* --- Gestão de Status de Risco e Análise (Exclusivo Administradores) --- */
+
+function openPlayerRiskModal(playerId) {
+  const p = data.players.find(x => x.id === playerId);
+  if (!p) return alert("Jogador não encontrado.");
+
+  const parsed = parsePlayer(p.name);
+  const currentStatus = p.riskStatus || "regular";
+  const currentReason = p.riskReason || "";
+  const currentLevel = p.riskLevel || (currentStatus === "risco" ? "vermelho" : (currentStatus === "analise" ? "amarelo" : "verde"));
+
+  modal(`Avaliação Disciplinar — ${esc(parsed.cleanName)}`, `
+    <div style="background:#1e293b;padding:12px;border-radius:10px;margin-bottom:14px;border:1px solid #334155;">
+      <p style="margin:0 0 6px 0;font-size:14px;color:#cbd5e1;">
+        👤 <strong>Atleta:</strong> ${esc(parsed.cleanName)} ${parsed.number ? `(#${esc(parsed.number)})` : ""}
+      </p>
+      <p style="margin:0;font-size:13px;color:#94a3b8;">
+        Exclusivo para administradores: defina se o atleta está sob observação (em análise) ou corre risco iminente de desligamento do clube.
+      </p>
+    </div>
+
+    <label style="font-weight:bold;margin-bottom:6px;display:block;">Situação do Jogador</label>
+    <select id="riskStatusSelect" onchange="onRiskStatusChange()" style="width:100%;padding:10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;margin-bottom:14px;font-size:14px;">
+      <option value="regular" ${currentStatus === "regular" ? "selected" : ""}>🟢 Regular (Ativo e sem risco no elenco)</option>
+      <option value="analise" ${currentStatus === "analise" ? "selected" : ""}>🟡 Em Análise (Atenção / Sob observação da comissão)</option>
+      <option value="risco" ${currentStatus === "risco" ? "selected" : ""}>🔴 Risco de Saída (Corre risco de sair do time)</option>
+    </select>
+
+    <div id="riskLevelContainer" style="margin-bottom:14px;${currentStatus === 'regular' ? 'display:none;' : ''}">
+      <label style="font-weight:bold;margin-bottom:6px;display:block;">Cor de Destaque / Nível de Atenção</label>
+      <select id="riskLevelSelect" style="width:100%;padding:10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;font-size:14px;">
+        <option value="amarelo" ${currentLevel === "amarelo" ? "selected" : ""}>🟡 Amarelo — Alerta de Atenção (Em análise)</option>
+        <option value="vermelho" ${currentLevel === "vermelho" ? "selected" : ""}>🔴 Vermelho — Alerta Crítico (Corre risco de sair do time)</option>
+      </select>
+    </div>
+
+    <label style="font-weight:bold;margin-bottom:6px;display:block;">Motivo / Justificativa (Opcional)</label>
+    <textarea id="riskReasonInput" placeholder="Ex.: Faltas consecutivas sem aviso prévio, advertências repetidas, queda de rendimento..." style="width:100%;min-height:90px;padding:10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;margin-bottom:14px;font-size:14px;">${esc(currentReason)}</textarea>
+
+    <div class="form-actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+      <button class="secondary" onclick="closeModal()">Cancelar</button>
+      ${currentStatus !== "regular" ? `<button class="secondary" style="border-color:#ef4444;color:#ef4444;" onclick="clearPlayerRiskStatus('${playerId}')">Remover Status</button>` : ""}
+      <button class="primary" style="background:#2e8b57;" onclick="savePlayerRiskStatus('${playerId}')">Salvar Situação</button>
+    </div>
+  `);
+}
+
+function onRiskStatusChange() {
+  const sel = document.getElementById("riskStatusSelect");
+  const lvlContainer = document.getElementById("riskLevelContainer");
+  const lvlSel = document.getElementById("riskLevelSelect");
+  if (!sel || !lvlContainer || !lvlSel) return;
+
+  if (sel.value === "regular") {
+    lvlContainer.style.display = "none";
+  } else if (sel.value === "analise") {
+    lvlContainer.style.display = "block";
+    lvlSel.value = "amarelo";
+  } else if (sel.value === "risco") {
+    lvlContainer.style.display = "block";
+    lvlSel.value = "vermelho";
+  }
+}
+
+function savePlayerRiskStatus(playerId) {
+  const p = data.players.find(x => x.id === playerId);
+  if (!p) return alert("Jogador não encontrado.");
+
+  const status = document.getElementById("riskStatusSelect").value;
+  const level = document.getElementById("riskLevelSelect") ? document.getElementById("riskLevelSelect").value : (status === "risco" ? "vermelho" : "amarelo");
+  const reason = (document.getElementById("riskReasonInput").value || "").trim();
+
+  const session = getCurrentSession();
+  const adminEmail = session ? session.email : "Administração";
+
+  if (status === "regular") {
+    p.riskStatus = "regular";
+    p.riskLevel = "verde";
+    p.riskReason = "";
+    p.riskUpdatedAt = new Date().toISOString();
+    p.riskUpdatedBy = adminEmail;
+  } else {
+    p.riskStatus = status;
+    p.riskLevel = level;
+    p.riskReason = reason;
+    p.riskUpdatedAt = new Date().toISOString();
+    p.riskUpdatedBy = adminEmail;
+  }
+
+  persistData();
+  closeModal();
+  alert(`Situação de ${parsePlayer(p.name).cleanName} atualizada com sucesso!`);
+}
+
+function clearPlayerRiskStatus(playerId) {
+  const p = data.players.find(x => x.id === playerId);
+  if (!p) return;
+  p.riskStatus = "regular";
+  p.riskLevel = "verde";
+  p.riskReason = "";
+  p.riskUpdatedAt = new Date().toISOString();
+  persistData();
+  closeModal();
+  alert("Status de risco removido. O jogador retornou à situação regular.");
+}
+
 function openWarningModal(playerId = ""){
   modal("Nova advertência", `
     <label>Jogador</label>
@@ -566,6 +673,15 @@ function buildPlayerReport(playerId){
     `Jogador: ${parsed.cleanName}${parsed.number ? ` (#${parsed.number})` : ""}`,
     `Gerado em: ${postedLabel(new Date().toISOString())}`,
     "",
+    ...(player.riskStatus && player.riskStatus !== "regular" ? [
+      "==============================================",
+      (player.riskStatus === "risco" || player.riskLevel === "vermelho") ? "🚨 ALERTA MÁXIMO: CORRE RISCO DE SAIR DO TIME" : "⚠️ ATENÇÃO: ATLETA EM ANÁLISE PELA COMISSÃO",
+      (player.riskStatus === "risco" || player.riskLevel === "vermelho") ? "Situação Crítica: Atleta sob risco de desligamento do elenco." : "Situação: Atleta sob monitoramento disciplinar e técnico.",
+      ...(player.riskReason ? [`Motivo registrado: "${player.riskReason}"`] : []),
+      `Atualizado em: ${player.riskUpdatedAt ? new Date(player.riskUpdatedAt).toLocaleString('pt-BR') : 'Data não registrada'}`,
+      "==============================================",
+      ""
+    ] : []),
     `ADVERTÊNCIAS (${warnings.length})`,
     ...(warnings.length ? warnings.flatMap((w, i) => [
       `${i + 1}. ${w.reason || "Advertência"}`,
@@ -870,6 +986,45 @@ function drawEcoCorners(ctx, x, y, w, h, len) {
   ctx.stroke();
 }
 
+
+function drawAlertTriangle(ctx, cx, cy, size, color, bgColor) {
+  ctx.save();
+  const h = size * Math.sqrt(3) / 2;
+  const topY = cy - h * 0.55;
+  const botY = cy + h * 0.45;
+  const leftX = cx - size / 2;
+  const rightX = cx + size / 2;
+
+  // Sombra com a cor de alerta
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 14;
+
+  // Fundo do triângulo
+  ctx.fillStyle = bgColor || "rgba(0, 0, 0, 0.6)";
+  ctx.beginPath();
+  ctx.moveTo(cx, topY);
+  ctx.lineTo(rightX, botY);
+  ctx.lineTo(leftX, botY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Borda do triângulo
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  // Ponto de exclamação !
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `900 ${Math.round(size * 0.46)}px sans-serif`;
+  ctx.fillText("!", cx, cy + size * 0.05);
+
+  ctx.restore();
+}
+
 function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
   const words = String(text || "").split(' ');
   let line = '';
@@ -916,9 +1071,14 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
     .filter(w => w.playerId === playerId)
     .sort((a, b) => new Date(b.postedAt || b.date) - new Date(a.postedAt || a.date));
 
-  // Dimensões do Canvas (1080 x 1440 - formato padrão de alta qualidade para fotos de celular/WhatsApp)
+  // Dimensões do Canvas (calculadas para acomodar com folga o banner de análise/risco e advertências)
   const W = 1080;
-  const H = 1440;
+  const hasRisk = player.riskStatus && player.riskStatus !== "regular";
+  const alertBoxH = hasRisk ? (player.riskReason ? 155 : 120) : 0;
+  const warningsCount = Math.min(warnings.length, 3);
+  const warningsBoxH = warnings.length === 0 ? 260 : (warningsCount * 200 + 35);
+  const neededH = 485 + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
+  const H = Math.max(1440, neededH);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -1040,8 +1200,76 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.fillText(isClean ? "Situação 100% Regular" : "Histórico Disciplinar", cardX + cardW - 55, cardY + 105);
   ctx.restore();
 
+  // 5.1 BANNER DE RISCO / EM ANÁLISE (AVALIAÇÃO DA COMISSÃO TÉCNICA)
+  let curY = 475;
+  if (hasRisk) {
+    const isDanger = player.riskStatus === "risco" || player.riskLevel === "vermelho";
+    const alertColor = isDanger ? "#ef4444" : "#facc15";
+    const alertBg = isDanger ? "rgba(239, 68, 68, 0.22)" : "rgba(234, 179, 8, 0.20)";
+    const alertBorder = isDanger ? "#f87171" : "#eab308";
+    const alertTitle = isDanger ? "🚨 CORRE RISCO DE SAIR DO TIME" : "⚠️ ATLETA EM ANÁLISE DISCIPLINAR";
+    const alertSubtitle = isDanger
+      ? "Parecer da Comissão: Atleta sob risco crítico de desligamento do elenco"
+      : "Parecer da Comissão: Atleta sob monitoramento de conduta e rendimento";
+
+    const alertH = player.riskReason ? 155 : 120;
+
+    ctx.save();
+    // Fundo do card de alerta com borda arredondada
+    ctx.fillStyle = alertBg;
+    ctx.beginPath();
+    ctx.roundRect(cardX, curY, cardW, alertH, 18);
+    ctx.fill();
+
+    // Borda destacada com a cor amarela ou vermelha
+    ctx.strokeStyle = alertBorder;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    // Triângulo de atenção decorativo vetorizado
+    const triCenterX = cardX + 65;
+    const triCenterY = curY + alertH / 2;
+    drawAlertTriangle(ctx, triCenterX, triCenterY, 68, alertColor, "rgba(10, 15, 25, 0.75)");
+
+    // Textos do Alerta
+    const textX = cardX + 125;
+    ctx.textAlign = "left";
+
+    // Título em destaque com a cor do nível
+    ctx.fillStyle = alertColor;
+    ctx.font = "900 28px sans-serif";
+    ctx.fillText(alertTitle, textX, curY + 42);
+
+    // Subtítulo explicativo
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText(alertSubtitle, textX, curY + 72);
+
+    let subY = curY + 72;
+    if (player.riskReason) {
+      subY += 32;
+      ctx.fillStyle = isDanger ? "#fca5a5" : "#fef08a";
+      ctx.font = "italic 19px sans-serif";
+      wrapCanvasText(ctx, `Motivo: "${player.riskReason}"`, textX, subY, cardW - 145, 24, 2);
+    }
+
+    // Data e hora de atualização do status
+    const updateStr = player.riskUpdatedAt
+      ? new Date(player.riskUpdatedAt).toLocaleString("pt-BR")
+      : new Date().toLocaleString("pt-BR");
+    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(`Registrado pela Administração • ${updateStr}`, textX, curY + alertH - 14);
+
+    ctx.restore();
+
+    curY += alertH + 25;
+  } else {
+    curY = 485;
+  }
+
   // 6. SEÇÃO DE ADVERTÊNCIAS DETALHADAS
-  const secY = 485;
+  const secY = curY;
   ctx.save();
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
@@ -1055,7 +1283,7 @@ function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.lineTo(cardX + 220, secY + 10);
   ctx.stroke();
 
-  let curY = secY + 45;
+  curY = secY + 45;
 
   if (warnings.length === 0) {
     // Card atleta exemplar
@@ -1297,7 +1525,12 @@ function copyPlayerReportText(playerId) {
     `Jogador: ${parsed.cleanName}${parsed.number ? ` (#${parsed.number})` : ""}`,
     `Data/Hora de Emissão: ${new Date().toLocaleString("pt-BR")}`,
     `--------------------------------------`,
-    `SITUAÇÃO: ${warnings.length === 0 ? "100% REGULAR (Sem advertências)" : `${warnings.length} ADVERTÊNCIA(S)`}`,
+    `SITUAÇÃO DISCIPLINAR: ${warnings.length === 0 ? "100% REGULAR (Sem advertências)" : `${warnings.length} ADVERTÊNCIA(S)`}`,
+    ...(player.riskStatus && player.riskStatus !== "regular" ? [
+      (player.riskStatus === "risco" || player.riskLevel === "vermelho") ? "🚨 CORRE RISCO DE SAIR DO TIME" : "⚠️ ATLETA EM ANÁLISE",
+      ...(player.riskReason ? [`Motivo: "${player.riskReason}"`] : []),
+      `Definido em: ${player.riskUpdatedAt ? new Date(player.riskUpdatedAt).toLocaleString('pt-BR') : 'Recentemente'}`
+    ] : []),
     ``,
     ...(warnings.length ? warnings.flatMap((w, idx) => [
       `[${idx + 1}] Motivo: ${w.reason || "Advertência"}`,
@@ -1325,16 +1558,38 @@ function renderAll(){
   document.getElementById("playersList").innerHTML = data.players.length ? data.players.map(p => {
     const ws = data.warnings.filter(w => w.playerId === p.id).length;
     const parsed = parsePlayer(p.name);
-    return `<div class="item">
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+    const hasRisk = p.riskStatus === "risco" || p.riskStatus === "analise";
+    const isDanger = p.riskStatus === "risco" || p.riskLevel === "vermelho";
+
+    return `<div class="item" style="${hasRisk ? (isDanger ? 'border-left: 6px solid #ef4444; background: rgba(239, 68, 68, 0.06);' : 'border-left: 6px solid #f59e0b; background: rgba(245, 158, 11, 0.06);') : ''}">
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
           ${parsed.number ? `<span style="background:#2e8b57;color:white;font-weight:bold;border-radius:6px;padding:2px 8px;font-size:12px;">#${esc(parsed.number)}</span>` : ""}
-          <h3 style="margin:0;">${esc(parsed.cleanName)}</h3>
+          <h3 style="margin:0;font-size:18px;">${esc(parsed.cleanName)}</h3>
+          <span class="tag">${ws} advertência(s)</span>
+          ${hasRisk ? `
+            <span class="tag" style="${isDanger ? 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;font-weight:bold;' : 'background:#78350f;color:#fef08a;border:1px solid #f59e0b;font-weight:bold;'}">
+              ${isDanger ? '🚨 CORRE RISCO DE SAIR' : '⚠️ EM ANÁLISE'}
+            </span>
+          ` : ''}
         </div>
-        <span class="tag">${ws} advertência(s)</span>
+
+        ${hasRisk ? `
+          <div style="margin:6px 0 8px 0;padding:8px 12px;border-radius:8px;background:${isDanger ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.12)'};border:1px solid ${isDanger ? 'rgba(239,68,68,0.35)' : 'rgba(245,158,11,0.35)'};">
+            <div style="font-weight:bold;font-size:13px;color:${isDanger ? '#f87171' : '#fbbf24'};display:flex;align-items:center;gap:6px;">
+              <span>${isDanger ? '🚨 Risco Crítico de Saída do Time' : '⚠️ Atleta sob Análise da Comissão Técnica'}</span>
+            </div>
+            ${p.riskReason ? `<div style="font-size:13px;color:#e2e8f0;margin-top:4px;"><strong>Motivo:</strong> ${esc(p.riskReason)}</div>` : ''}
+            ${p.riskUpdatedAt ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px;">Registrado em: ${new Date(p.riskUpdatedAt).toLocaleString('pt-BR')} por ${esc(p.riskUpdatedBy || 'Administração')}</div>` : ''}
+          </div>
+        ` : ''}
       </div>
-      <div class="actions">
-        <button onclick="sharePlayerReport('${p.id}')">Relatório / compartilhar</button>
+      <div class="actions" style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openPlayerReportModal('${p.id}')">📸 Foto Relatório</button>
+        <button style="background:${hasRisk ? (isDanger ? '#991b1b' : '#92400e') : '#1e293b'};color:${hasRisk ? '#ffffff' : '#f59e0b'};border-color:${hasRisk ? (isDanger ? '#ef4444' : '#f59e0b') : '#475569'};font-weight:600;" onclick="openPlayerRiskModal('${p.id}')">
+          ${hasRisk ? (isDanger ? '🚨 Status: Risco' : '⚠️ Status: Análise') : '⚠️ Análise / Risco'}
+        </button>
+        <button onclick="sharePlayerReport('${p.id}')">📄 Texto</button>
         <button onclick="openWarningModal('${p.id}')">+ Advertência</button>
         <button onclick="openPlayerModal('${p.id}')">Editar</button>
         <button class="danger" onclick="removePlayer('${p.id}')">Remover</button>
