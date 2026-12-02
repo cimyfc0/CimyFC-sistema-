@@ -556,9 +556,9 @@ function openPlayerModal(id = null){
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;background:#0f172a;padding:12px;border-radius:10px;border:1px solid #334155;">
       <div>
-        <label style="margin-top:0;font-weight:bold;color:#cbd5df;font-size:13px;">⭐ Nota Geral (0 a 10)</label>
+        <label style="margin-top:0;font-weight:bold;color:#cbd5df;font-size:13px;">⭐ Nota Mensal do Jogador (0 a 10)</label>
         <input id="fRating" type="number" min="0" max="10" step="0.1" value="${p && p.rating !== undefined && p.rating !== null ? p.rating : ''}" placeholder="Ex.: 8.5">
-        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Desempenho técnico / tático (opcional).</small>
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Avaliação mensal de comportamento e desempenho (altere a cada mês).</small>
       </div>
       <div>
         <label style="margin-top:0;font-weight:bold;color:#cbd5df;font-size:13px;">📉 Risco de Saída (0 a 10)</label>
@@ -638,9 +638,9 @@ function openPlayerRiskModal(playerId) {
         <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Opcional: nota da chance de sair.</small>
       </div>
       <div>
-        <label style="margin-top:0;font-weight:bold;display:block;color:#cbd5df;font-size:13px;">⭐ Nota de Desempenho (0 a 10)</label>
+        <label style="margin-top:0;font-weight:bold;display:block;color:#cbd5df;font-size:13px;">⭐ Nota Mensal do Jogador (0 a 10)</label>
         <input id="riskRatingInput" type="number" min="0" max="10" step="0.1" value="${p && p.rating !== undefined && p.rating !== null ? p.rating : ''}" placeholder="Ex.: 8.5" style="width:100%;padding:9px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569;font-size:13px;">
-        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Opcional: avaliação técnica / disciplina.</small>
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Nota mensal de comportamento, disciplina e atuação no time.</small>
       </div>
     </div>
 
@@ -823,7 +823,7 @@ function buildPlayerReport(playerId){
     `Gerado em: ${postedLabel(new Date().toISOString())}`,
     "",
     ...(player.rating !== null && player.rating !== undefined ? [
-      `⭐ NOTA DE DESEMPENHO: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10`
+      `⭐ NOTA MENSAL DO ATLETA: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10 (Avaliação Mensal)`
     ] : []),
     ...(player.exitRiskScore !== null && player.exitRiskScore !== undefined ? [
       `📉 CHANCE / RISCO DE SAÍDA DO TIME: ${Number(player.exitRiskScore).toFixed(1).replace('.', ',')} / 10`
@@ -1831,7 +1831,7 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
       ctx.textAlign = "left";
       ctx.fillStyle = theme.accent;
       ctx.font = "bold 16px sans-serif";
-      ctx.fillText("⭐ NOTA DE DESEMPENHO TÉCNICO", col1X + 10, curY + 28);
+      ctx.fillText("⭐ NOTA MENSAL DO ATLETA", col1X + 10, curY + 28);
 
       ctx.fillStyle = "#ffffff";
       ctx.font = "900 32px sans-serif";
@@ -1903,14 +1903,14 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
       ctx.textAlign = "left";
       ctx.fillStyle = theme.accent;
       ctx.font = "bold 18px sans-serif";
-      ctx.fillText("⭐ AVALIAÇÃO DE DESEMPENHO DO ATLETA", cardX + 25, curY + 32);
+      ctx.fillText("⭐ NOTA MENSAL DO ATLETA (AVALIAÇÃO DO MÊS)", cardX + 25, curY + 32);
 
       ctx.fillStyle = "#ffffff";
       ctx.font = "900 36px sans-serif";
       ctx.fillText(`${ratingVal}`, cardX + 25, curY + 70);
       ctx.fillStyle = theme.textMuted;
       ctx.font = "bold 20px sans-serif";
-      ctx.fillText("/ 10 (Avaliação Técnica & Comportamental)", cardX + 30 + ctx.measureText(ratingVal + " ").width + 15, curY + 70);
+      ctx.fillText("/ 10 (Comportamento & Desempenho do Mês)", cardX + 30 + ctx.measureText(ratingVal + " ").width + 15, curY + 70);
 
       const barX = cardX + 25;
       const barY = curY + 78;
@@ -2283,7 +2283,7 @@ function copyPlayerReportText(playerId) {
     `--------------------------------------`,
     `SITUAÇÃO DISCIPLINAR: ${warnings.length === 0 ? "100% REGULAR (Sem advertências)" : `${warnings.length} ADVERTÊNCIA(S)`}`,
     ...(player.rating !== null && player.rating !== undefined ? [
-      `⭐ Nota de Desempenho: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10`
+      `⭐ Nota Mensal do Jogador: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10 (Avaliação Mensal)`
     ] : []),
     ...(player.exitRiskScore !== null && player.exitRiskScore !== undefined ? [
       `📉 Chance / Risco de Saída do Time: ${Number(player.exitRiskScore).toFixed(1).replace('.', ',')} / 10`
@@ -2342,7 +2342,7 @@ function renderAll(){
             <span class="tag">${ws} advertência(s)</span>
             ${(p.rating !== null && p.rating !== undefined) ? `
               <span class="tag" style="background:#064e3b;color:#a7f3d0;border:1px solid #059669;font-weight:bold;">
-                ⭐ Nota: ${Number(p.rating).toFixed(1).replace('.', ',')}/10
+                ⭐ Nota Mensal: ${Number(p.rating).toFixed(1).replace('.', ',')}/10
               </span>
             ` : ''}
             ${(p.exitRiskScore !== null && p.exitRiskScore !== undefined) ? `
