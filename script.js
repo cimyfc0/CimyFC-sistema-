@@ -25,6 +25,59 @@ function fmtDate(d){
   return new Date(d + "T12:00:00").toLocaleDateString("pt-BR");
 }
 
+function getRatingInfo(val) {
+  if (val === null || val === undefined || val === "" || isNaN(Number(val))) return null;
+  const num = Number(val);
+  const formatted = num.toFixed(1).replace('.', ',');
+  if (num <= 4.0) {
+    return {
+      num,
+      formatted,
+      level: "baixa",
+      label: "Nota Baixa",
+      fullLabel: "Nota Baixa (0 a 4)",
+      color: "#ef4444",
+      accent: "#f87171",
+      bgTag: "#7f1d1d",
+      textTag: "#fca5a5",
+      borderTag: "#ef4444",
+      bgCard: "rgba(239, 68, 68, 0.20)",
+      desc: "Desempenho abaixo do esperado no mês • Necessita atenção e evolução"
+    };
+  } else if (num < 7.0) {
+    return {
+      num,
+      formatted,
+      level: "regular",
+      label: "Nota Regular",
+      fullLabel: "Nota Regular (4 a 6)",
+      color: "#facc15",
+      accent: "#fde047",
+      bgTag: "#78350f",
+      textTag: "#fef08a",
+      borderTag: "#f59e0b",
+      bgCard: "rgba(234, 179, 8, 0.20)",
+      desc: "Desempenho e comportamento regulares dentro do padrão mensal"
+    };
+  } else {
+    return {
+      num,
+      formatted,
+      level: "alta",
+      label: "Nota Alta",
+      fullLabel: "Nota Alta (7 a 10)",
+      color: "#4ade80",
+      accent: "#86efac",
+      bgTag: "#064e3b",
+      textTag: "#a7f3d0",
+      borderTag: "#059669",
+      bgCard: "rgba(34, 197, 94, 0.20)",
+      desc: "Excelente rendimento, disciplina e atitude exemplar no mês"
+    };
+  }
+}
+
+
 function setStatus(msg, ok = false){
   const el = document.getElementById("cloudStatus");
   if(!el) return;
@@ -558,7 +611,7 @@ function openPlayerModal(id = null){
       <div>
         <label style="margin-top:0;font-weight:bold;color:#cbd5df;font-size:13px;">⭐ Nota Mensal do Jogador (0 a 10)</label>
         <input id="fRating" type="number" min="0" max="10" step="0.1" value="${p && p.rating !== undefined && p.rating !== null ? p.rating : ''}" placeholder="Ex.: 8.5">
-        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Avaliação mensal de comportamento e desempenho (altere a cada mês).</small>
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Avaliação mensal de conduta e rendimento. Cores: 🔴 0 a 4 (Baixa), 🟡 4 a 6 (Regular), 🟢 7 a 10 (Alta).</small>
       </div>
       <div>
         <label style="margin-top:0;font-weight:bold;color:#cbd5df;font-size:13px;">📉 Risco de Saída (0 a 10)</label>
@@ -640,7 +693,7 @@ function openPlayerRiskModal(playerId) {
       <div>
         <label style="margin-top:0;font-weight:bold;display:block;color:#cbd5df;font-size:13px;">⭐ Nota Mensal do Jogador (0 a 10)</label>
         <input id="riskRatingInput" type="number" min="0" max="10" step="0.1" value="${p && p.rating !== undefined && p.rating !== null ? p.rating : ''}" placeholder="Ex.: 8.5" style="width:100%;padding:9px;border-radius:6px;background:#1e293b;color:#fff;border:1px solid #475569;font-size:13px;">
-        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Nota mensal de comportamento, disciplina e atuação no time.</small>
+        <small style="color:#94a3b8;font-size:11px;display:block;margin-top:2px;">Nota mensal: 🔴 0 a 4 (Vermelha - Baixa), 🟡 4 a 6 (Amarela - Regular), 🟢 7 a 10 (Verde - Alta).</small>
       </div>
     </div>
 
@@ -823,7 +876,7 @@ function buildPlayerReport(playerId){
     `Gerado em: ${postedLabel(new Date().toISOString())}`,
     "",
     ...(player.rating !== null && player.rating !== undefined ? [
-      `⭐ NOTA MENSAL DO ATLETA: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10 (Avaliação Mensal)`
+      `⭐ NOTA MENSAL DO ATLETA: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10 (${getRatingInfo(player.rating)?.label || 'Avaliação Mensal'})`
     ] : []),
     ...(player.exitRiskScore !== null && player.exitRiskScore !== undefined ? [
       `📉 CHANCE / RISCO DE SAÍDA DO TIME: ${Number(player.exitRiskScore).toFixed(1).replace('.', ',')} / 10`
@@ -1619,9 +1672,10 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
   const hasRating = player.rating !== null && player.rating !== undefined;
   const hasExitRisk = player.exitRiskScore !== null && player.exitRiskScore !== undefined;
   const hasRatings = hasRating || hasExitRisk;
-  const ratingsBoxH = hasRatings ? 95 : 0;
-  const neededH = 215 + cardH + (hasRatings ? (ratingsBoxH + 20) : 0) + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
-  const H = Math.max(1380, neededH);
+  const ratingInfo = hasRating ? getRatingInfo(player.rating) : null;
+  const ratingsBoxH = hasRatings ? (hasRating && hasExitRisk ? 130 : 120) : 0;
+  const neededH = 210 + cardH + (hasRatings ? (ratingsBoxH + 30) : 0) + (hasRisk ? (alertBoxH + 30) : 0) + warningsBoxH + 300;
+  const H = Math.max(1400, neededH);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -1810,50 +1864,79 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.fillText(isClean ? "Situação 100% Regular" : "Histórico Disciplinar", cardX + cardW - 55, cardY + 105);
   ctx.restore();
 
-  // 5.0 PAINEL DE NOTAS E AVALIAÇÃO DO JOGADOR (SE PREENCHIDO)
-  let curY = cardY + cardH + 20;
+  // 5.0 PAINEL DE NOTAS E AVALIAÇÃO DO JOGADOR (SE PREENCHIDO - TOTALMENTE SEPARADO)
+  let curY = cardY + cardH + 25;
   if (hasRatings) {
     ctx.save();
-    ctx.fillStyle = "rgba(10, 20, 30, 0.75)";
+    ctx.fillStyle = "rgba(10, 20, 30, 0.85)";
     ctx.beginPath();
     ctx.roundRect(cardX, curY, cardW, ratingsBoxH, 16);
     ctx.fill();
-    ctx.strokeStyle = theme.border;
-    ctx.lineWidth = 2.5;
+
+    // Borda destacada com a cor da nota quando for avaliação mensal única
+    if (hasRating && !hasExitRisk && ratingInfo) {
+      ctx.strokeStyle = ratingInfo.color;
+      ctx.lineWidth = 2.5;
+    } else {
+      ctx.strokeStyle = theme.border;
+      ctx.lineWidth = 2.5;
+    }
     ctx.stroke();
 
-    if (hasRating && hasExitRisk) {
-      // Duas colunas lado a lado
-      const colW = (cardW - 30) / 2;
+    if (hasRating && hasExitRisk && ratingInfo) {
+      // Duas colunas lado a lado com divisória
+      const colW = (cardW - 40) / 2;
       
-      // Coluna 1: Nota de Desempenho
-      const col1X = cardX + 15;
+      // Coluna 1: Nota Mensal do Atleta (com cor dinâmica: vermelha, amarela ou verde)
+      const col1X = cardX + 20;
       ctx.textAlign = "left";
-      ctx.fillStyle = theme.accent;
-      ctx.font = "bold 16px sans-serif";
-      ctx.fillText("⭐ NOTA MENSAL DO ATLETA", col1X + 10, curY + 28);
+      ctx.fillStyle = ratingInfo.color;
+      ctx.font = "bold 17px sans-serif";
+      ctx.fillText("⭐ NOTA MENSAL DO ATLETA", col1X, curY + 28);
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "900 32px sans-serif";
-      const ratingVal = Number(player.rating).toFixed(1).replace('.', ',');
-      ctx.fillText(`${ratingVal}`, col1X + 10, curY + 65);
-      ctx.fillStyle = theme.textMuted;
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText("/ 10", col1X + 10 + ctx.measureText(ratingVal + " ").width + 15, curY + 65);
+      ctx.fillStyle = ratingInfo.color;
+      ctx.font = "900 36px sans-serif";
+      ctx.fillText(`${ratingInfo.formatted}`, col1X, curY + 68);
 
-      // Barra de progresso da nota
-      const barX = col1X + 10;
-      const barY = curY + 74;
-      const barW = colW - 25;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.font = "bold 20px sans-serif";
+      const valW = ctx.measureText(ratingInfo.formatted + " ").width;
+      ctx.fillText("/ 10", col1X + valW, curY + 68);
+
+      // Selo de status da nota (Baixa, Regular ou Alta)
+      const badgeText = ratingInfo.label.toUpperCase();
+      ctx.font = "bold 13px sans-serif";
+      const badgeW = ctx.measureText(badgeText).width + 16;
+      const badgeX = col1X + valW + 50;
+      const badgeY = curY + 48;
+      ctx.fillStyle = ratingInfo.bgTag;
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, 24, 6);
+      ctx.fill();
+      ctx.strokeStyle = ratingInfo.borderTag;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = ratingInfo.textTag;
+      ctx.fillText(badgeText, badgeX + 8, badgeY + 17);
+
+      // Barra de progresso da nota mensal
+      const barX = col1X;
+      const barY = curY + 82;
+      const barW = colW - 20;
       ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
       ctx.beginPath();
-      ctx.roundRect(barX, barY, barW, 8, 4);
+      ctx.roundRect(barX, barY, barW, 9, 4);
       ctx.fill();
-      const fillW = Math.max(8, (Number(player.rating) / 10) * barW);
-      ctx.fillStyle = "#4ade80";
+      const fillW = Math.max(8, (ratingInfo.num / 10) * barW);
+      ctx.fillStyle = ratingInfo.color;
       ctx.beginPath();
-      ctx.roundRect(barX, barY, fillW, 8, 4);
+      ctx.roundRect(barX, barY, fillW, 9, 4);
       ctx.fill();
+
+      // Legenda explicativa
+      ctx.fillStyle = ratingInfo.accent;
+      ctx.font = "italic 13px sans-serif";
+      ctx.fillText(ratingInfo.desc, col1X, curY + 110);
 
       // Divisória vertical
       ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
@@ -1864,66 +1947,97 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
       ctx.stroke();
 
       // Coluna 2: Risco de Saída
-      const col2X = cardX + cardW / 2 + 15;
+      const col2X = cardX + cardW / 2 + 20;
       const riskVal = Number(player.exitRiskScore);
       const riskValStr = riskVal.toFixed(1).replace('.', ',');
       const isHighRisk = riskVal >= 7.0;
       const isMedRisk = riskVal >= 4.0;
-      const riskColor = isHighRisk ? "#ef4444" : (isMedRisk ? "#f59e0b" : "#4ade80");
+      const riskColor = isHighRisk ? "#ef4444" : (isMedRisk ? "#facc15" : "#4ade80");
 
       ctx.textAlign = "left";
       ctx.fillStyle = riskColor;
-      ctx.font = "bold 16px sans-serif";
-      ctx.fillText("📉 RISCO DE SAÍDA DO TIME", col2X + 10, curY + 28);
+      ctx.font = "bold 17px sans-serif";
+      ctx.fillText("📉 RISCO DE SAÍDA DO TIME", col2X, curY + 28);
 
       ctx.fillStyle = riskColor;
-      ctx.font = "900 32px sans-serif";
-      ctx.fillText(`${riskValStr}`, col2X + 10, curY + 65);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText("/ 10", col2X + 10 + ctx.measureText(riskValStr + " ").width + 15, curY + 65);
+      ctx.font = "900 36px sans-serif";
+      ctx.fillText(`${riskValStr}`, col2X, curY + 68);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.font = "bold 20px sans-serif";
+      const riskValW = ctx.measureText(riskValStr + " ").width;
+      ctx.fillText("/ 10", col2X + riskValW, curY + 68);
 
       // Barra de risco
-      const bar2X = col2X + 10;
-      const bar2Y = curY + 74;
-      const bar2W = colW - 25;
+      const bar2X = col2X;
+      const bar2Y = curY + 82;
+      const bar2W = colW - 20;
       ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
       ctx.beginPath();
-      ctx.roundRect(bar2X, bar2Y, bar2W, 8, 4);
+      ctx.roundRect(bar2X, bar2Y, bar2W, 9, 4);
       ctx.fill();
       const fill2W = Math.max(8, (riskVal / 10) * bar2W);
       ctx.fillStyle = riskColor;
       ctx.beginPath();
-      ctx.roundRect(bar2X, bar2Y, fill2W, 8, 4);
+      ctx.roundRect(bar2X, bar2Y, fill2W, 9, 4);
       ctx.fill();
 
-    } else if (hasRating) {
-      // Somente Nota
-      const ratingVal = Number(player.rating).toFixed(1).replace('.', ',');
+      // Legenda explicativa risco
+      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.font = "italic 13px sans-serif";
+      ctx.fillText("Probabilidade avaliada pela comissão técnica", col2X, curY + 110);
+
+    } else if (hasRating && ratingInfo) {
+      // Somente Nota Mensal (ocupa todo o espaço com destaque e clareza)
       ctx.textAlign = "left";
-      ctx.fillStyle = theme.accent;
-      ctx.font = "bold 18px sans-serif";
+      ctx.fillStyle = ratingInfo.color;
+      ctx.font = "bold 19px sans-serif";
       ctx.fillText("⭐ NOTA MENSAL DO ATLETA (AVALIAÇÃO DO MÊS)", cardX + 25, curY + 32);
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "900 36px sans-serif";
-      ctx.fillText(`${ratingVal}`, cardX + 25, curY + 70);
-      ctx.fillStyle = theme.textMuted;
-      ctx.font = "bold 20px sans-serif";
-      ctx.fillText("/ 10 (Comportamento & Desempenho do Mês)", cardX + 30 + ctx.measureText(ratingVal + " ").width + 15, curY + 70);
+      // Valor da nota em destaque na cor da nota
+      ctx.fillStyle = ratingInfo.color;
+      ctx.font = "900 40px sans-serif";
+      ctx.fillText(`${ratingInfo.formatted}`, cardX + 25, curY + 74);
 
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.font = "bold 22px sans-serif";
+      const valW = ctx.measureText(ratingInfo.formatted + " ").width;
+      ctx.fillText("/ 10", cardX + 25 + valW, curY + 74);
+
+      // Selo de Classificação em destaque (vermelho: baixa, amarelo: regular, verde: alta)
+      const badgeText = `${ratingInfo.fullLabel.toUpperCase()}`;
+      ctx.font = "bold 15px sans-serif";
+      const badgeW = ctx.measureText(badgeText).width + 22;
+      const badgeX = cardX + 25 + valW + 60;
+      const badgeY = curY + 48;
+      ctx.fillStyle = ratingInfo.bgTag;
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, 30, 8);
+      ctx.fill();
+      ctx.strokeStyle = ratingInfo.borderTag;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = ratingInfo.textTag;
+      ctx.fillText(badgeText, badgeX + 11, badgeY + 21);
+
+      // Barra de progresso da nota mensal
       const barX = cardX + 25;
-      const barY = curY + 78;
+      const barY = curY + 86;
       const barW = cardW - 50;
       ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
       ctx.beginPath();
-      ctx.roundRect(barX, barY, barW, 8, 4);
+      ctx.roundRect(barX, barY, barW, 9, 4);
       ctx.fill();
-      const fillW = Math.max(8, (Number(player.rating) / 10) * barW);
-      ctx.fillStyle = "#4ade80";
+      const fillW = Math.max(8, (ratingInfo.num / 10) * barW);
+      ctx.fillStyle = ratingInfo.color;
       ctx.beginPath();
-      ctx.roundRect(barX, barY, fillW, 8, 4);
+      ctx.roundRect(barX, barY, fillW, 9, 4);
       ctx.fill();
+
+      // Legenda de conduta
+      ctx.fillStyle = ratingInfo.accent;
+      ctx.font = "italic 14px sans-serif";
+      ctx.fillText(`• ${ratingInfo.desc}`, cardX + 25, curY + 112);
 
     } else {
       // Somente Risco de Saída
@@ -1931,35 +2045,41 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
       const riskValStr = riskVal.toFixed(1).replace('.', ',');
       const isHighRisk = riskVal >= 7.0;
       const isMedRisk = riskVal >= 4.0;
-      const riskColor = isHighRisk ? "#ef4444" : (isMedRisk ? "#f59e0b" : "#4ade80");
+      const riskColor = isHighRisk ? "#ef4444" : (isMedRisk ? "#facc15" : "#4ade80");
 
       ctx.textAlign = "left";
       ctx.fillStyle = riskColor;
-      ctx.font = "bold 18px sans-serif";
+      ctx.font = "bold 19px sans-serif";
       ctx.fillText("📉 ÍNDICE DE CHANCE / RISCO DE SAÍDA DO ELENCO", cardX + 25, curY + 32);
 
       ctx.fillStyle = riskColor;
-      ctx.font = "900 36px sans-serif";
-      ctx.fillText(`${riskValStr}`, cardX + 25, curY + 70);
+      ctx.font = "900 40px sans-serif";
+      ctx.fillText(`${riskValStr}`, cardX + 25, curY + 74);
+
       ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
-      ctx.font = "bold 20px sans-serif";
-      ctx.fillText("/ 10 (Probabilidade Avaliada pela Comissão)", cardX + 30 + ctx.measureText(riskValStr + " ").width + 15, curY + 70);
+      ctx.font = "bold 22px sans-serif";
+      const riskValW = ctx.measureText(riskValStr + " ").width;
+      ctx.fillText("/ 10", cardX + 25 + riskValW, curY + 74);
 
       const barX = cardX + 25;
-      const barY = curY + 78;
+      const barY = curY + 86;
       const barW = cardW - 50;
       ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
       ctx.beginPath();
-      ctx.roundRect(barX, barY, barW, 8, 4);
+      ctx.roundRect(barX, barY, barW, 9, 4);
       ctx.fill();
       const fillW = Math.max(8, (riskVal / 10) * barW);
       ctx.fillStyle = riskColor;
       ctx.beginPath();
-      ctx.roundRect(barX, barY, fillW, 8, 4);
+      ctx.roundRect(barX, barY, fillW, 9, 4);
       ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.font = "italic 14px sans-serif";
+      ctx.fillText("• Probabilidade avaliada pela administração e comissão técnica", cardX + 25, curY + 112);
     }
     ctx.restore();
-    curY += ratingsBoxH + 20;
+    curY += ratingsBoxH + 26;
   }
 
   // 5.1 BANNER DE RISCO / EM ANÁLISE (AVALIAÇÃO DA COMISSÃO TÉCNICA)
@@ -2024,13 +2144,11 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
 
     ctx.restore();
 
-    curY += alertH + 25;
-  } else {
-    curY = 485;
+    curY += alertH + 26;
   }
 
-  // 6. SEÇÃO DE ADVERTÊNCIAS DETALHADAS
-  const secY = curY;
+  // 6. SEÇÃO DE ADVERTÊNCIAS DETALHADAS (ESPAÇO LIMPO E SEM SOBREPOSIÇÃO)
+  const secY = curY + 12;
   ctx.save();
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
@@ -2283,7 +2401,7 @@ function copyPlayerReportText(playerId) {
     `--------------------------------------`,
     `SITUAÇÃO DISCIPLINAR: ${warnings.length === 0 ? "100% REGULAR (Sem advertências)" : `${warnings.length} ADVERTÊNCIA(S)`}`,
     ...(player.rating !== null && player.rating !== undefined ? [
-      `⭐ Nota Mensal do Jogador: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10 (Avaliação Mensal)`
+      `⭐ Nota Mensal do Jogador: ${Number(player.rating).toFixed(1).replace('.', ',')} / 10 (${getRatingInfo(player.rating)?.label || 'Avaliação Mensal'})`
     ] : []),
     ...(player.exitRiskScore !== null && player.exitRiskScore !== undefined ? [
       `📉 Chance / Risco de Saída do Time: ${Number(player.exitRiskScore).toFixed(1).replace('.', ',')} / 10`
@@ -2340,11 +2458,13 @@ function renderAll(){
             ${parsed.number ? `<span style="background:#2e8b57;color:white;font-weight:bold;border-radius:6px;padding:2px 8px;font-size:12px;">#${esc(parsed.number)}</span>` : ""}
             <h3 style="margin:0;font-size:18px;">${esc(parsed.cleanName)}</h3>
             <span class="tag">${ws} advertência(s)</span>
-            ${(p.rating !== null && p.rating !== undefined) ? `
-              <span class="tag" style="background:#064e3b;color:#a7f3d0;border:1px solid #059669;font-weight:bold;">
-                ⭐ Nota Mensal: ${Number(p.rating).toFixed(1).replace('.', ',')}/10
-              </span>
-            ` : ''}
+            ${(p.rating !== null && p.rating !== undefined) ? (() => {
+              const rInfo = getRatingInfo(p.rating);
+              if (!rInfo) return '';
+              return `<span class="tag" style="background:${rInfo.bgTag};color:${rInfo.textTag};border:1px solid ${rInfo.borderTag};font-weight:bold;">
+                ⭐ Nota Mensal: ${rInfo.formatted}/10 (${rInfo.label})
+              </span>`;
+            })() : ''}
             ${(p.exitRiskScore !== null && p.exitRiskScore !== undefined) ? `
               <span class="tag" style="${Number(p.exitRiskScore) >= 7 ? 'background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;font-weight:bold;' : (Number(p.exitRiskScore) >= 4 ? 'background:#78350f;color:#fef08a;border:1px solid #f59e0b;font-weight:bold;' : 'background:#14532d;color:#86efac;border:1px solid #22c55e;')}">
                 📉 Risco Saída: ${Number(p.exitRiskScore).toFixed(1).replace('.', ',')}/10
