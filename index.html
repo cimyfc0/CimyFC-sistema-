@@ -21,7 +21,7 @@
     <button class="tab" data-tab="ids">Partidas & Treinos</button>
     <button class="tab" data-tab="warnings">Advertências</button>
     <button class="tab" data-tab="videos">Vídeos</button>
-    <button class="tab" data-tab="teamDiary">Diário do Time</button>
+    <button class="tab" data-tab="teamDiary">Registros do Time</button>
     <button class="tab" data-tab="monthly">Resumo Mensal</button>
   </nav>
 
@@ -43,7 +43,7 @@
         <div class="card"><span id="countIds">0</span><small>Partidas & Treinos</small></div>
         <div class="card"><span id="countWarnings">0</span><small>Advertências</small></div>
         <div class="card"><span id="countVideos">0</span><small>Vídeos agendados</small></div>
-        <div class="card"><span id="countTeamDiary">0</span><small>Diário do Time</small></div>
+        <div class="card"><span id="countTeamDiary">0</span><small>Registros do Time</small></div>
       </div>
       <div class="panel">
         <h3>Como usar</h3>
@@ -70,7 +70,7 @@
         <button class="filter-tab" onclick="setRecordFilter('Partida', this)">⚽ Partidas</button>
         <button class="filter-tab" onclick="setRecordFilter('Treino', this)">🏃 Treinos</button>
         <button class="filter-tab" onclick="setRecordFilter('Evento', this)">🏆 Eventos</button>
-        <button class="filter-tab" onclick="setRecordFilter('Aviso', this)">📢 Avisos</button>
+        
       </div>
       <div id="recordsList" class="list"></div>
     </section>
@@ -92,7 +92,7 @@
     </section>
     <section id="teamDiary" class="tab-content">
       <div class="section-head">
-        <h2>Diário & Ocorrências do Time</h2>
+        <h2>Registros do Time</h2>
         <button class="primary" onclick="openTeamDiaryModal()">+ Novo registro</button>
       </div>
       <p style="color:#9da9b5;margin-bottom:14px;font-size:14px;">
@@ -111,11 +111,15 @@
     </section>
 
     <section id="monthly" class="tab-content">
-      <div class="section-head">
+      <div class="section-head" style="flex-wrap:wrap;gap:10px;">
         <h2>Histórico & Resumo Mensal</h2>
-        <span style="font-size:12px;color:#86efac;background:#14532d;padding:4px 10px;border-radius:20px;border:1px solid #22c55e;">
-          🔄 Atualização Automática
-        </span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="primary" style="background:#1b4d2e;color:#86efac;border:1px solid #2e8b57;display:flex;align-items:center;gap:6px;font-weight:bold;" onclick="openMonthlyReportImageModal()">📸 Salvar Resumo em Imagem</button>
+          <button class="secondary" onclick="copyMonthlySummaryText()">📋 Copiar Texto</button>
+          <span style="font-size:12px;color:#86efac;background:#14532d;padding:4px 10px;border-radius:20px;border:1px solid #22c55e;">
+            🔄 Automático
+          </span>
+        </div>
       </div>
       <p style="color:#9da9b5;margin-bottom:14px;font-size:14px;">
         Selecione o mês para ver tudo o que rolou no clube. Ao virar o mês, uma nova aba é gerada automaticamente.
@@ -129,7 +133,7 @@
         <div class="card" style="padding:12px;"><span id="monthlyCountVideos">0</span><small>Vídeos no mês</small></div>
         <div class="card" style="padding:12px;"><span id="monthlyCountWarnings">0</span><small>Advertências no mês</small></div>
         <div class="card" style="padding:12px;"><span id="monthlyCountRecords">0</span><small>Partidas/Treinos</small></div>
-        <div class="card" style="padding:12px;"><span id="monthlyCountDiary">0</span><small>Diário do Time</small></div>
+        <div class="card" style="padding:12px;"><span id="monthlyCountDiary">0</span><small>Registros do Time</small></div>
       </div>
 
       <!-- Filtros / Sub-abas do mês -->
@@ -138,7 +142,7 @@
         <button class="filter-tab" onclick="setMonthlyViewFilter('videos', this)">🎬 Vídeos (<span id="mTabCountVideos">0</span>)</button>
         <button class="filter-tab" onclick="setMonthlyViewFilter('warnings', this)">⚠️ Advertências (<span id="mTabCountWarnings">0</span>)</button>
         <button class="filter-tab" onclick="setMonthlyViewFilter('records', this)">⚽ Partidas & Treinos (<span id="mTabCountRecords">0</span>)</button>
-        <button class="filter-tab" onclick="setMonthlyViewFilter('diary', this)">📝 Diário do Time (<span id="mTabCountDiary">0</span>)</button>
+        <button class="filter-tab" onclick="setMonthlyViewFilter('diary', this)">📋 Registros do Time (<span id="mTabCountDiary">0</span>)</button>
       </div>
 
       <div id="monthlyContentList" class="list"></div>
