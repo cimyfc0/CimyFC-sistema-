@@ -1,7 +1,10 @@
 /* Cimy FC — Gestão do Time */
 
 const initialPlayers = ["Ícaro", "Gustavo", "Moisés", "Iago", "Caio", "Yuri", "Paulo Gabriel"];
-let data = { players: [], records: [], warnings: [], videos: [] };
+let data = { players: [], records: [], warnings: [], videos: [], teamDiary: [] };
+let currentTeamDiaryFilter = "all";
+let selectedMonthlyMonth = null;
+let currentMonthlyFilter = "all";
 let currentRecordFilter = "all";
 
 function parsePlayer(name){
@@ -206,6 +209,10 @@ function loadLocalData(){
   try {
     const stored = JSON.parse(localStorage.getItem("cimyfc_data_v1") || "null");
     if(stored && Array.isArray(stored.players)){
+      if(!Array.isArray(stored.records)) stored.records = [];
+      if(!Array.isArray(stored.warnings)) stored.warnings = [];
+      if(!Array.isArray(stored.videos)) stored.videos = [];
+      if(!Array.isArray(stored.teamDiary)) stored.teamDiary = [];
       return stored;
     }
   } catch(e){
@@ -215,7 +222,8 @@ function loadLocalData(){
     players: initialPlayers.map(name => ({ id: crypto.randomUUID(), name, createdAt: new Date().toISOString() })),
     records: [],
     warnings: [],
-    videos: []
+    videos: [],
+    teamDiary: []
   };
 }
 
@@ -472,6 +480,7 @@ async function saveVideo(id){
   const time = document.getElementById("vTime").value;
   const status = document.getElementById("vStatus").value;
   const desc = document.getElementById("vDesc").value.trim();
+  const notes = document.getElementById("vNotes") ? document.getElementById("vNotes").value.trim() : "";
 
   if(!title) return alert("Digite a ideia/título do vídeo.");
   if(!date) return alert("Selecione a data do vídeo.");
@@ -484,6 +493,7 @@ async function saveVideo(id){
       v.time = time;
       v.status = status;
       v.desc = desc;
+      v.notes = notes;
     }
   } else {
     data.videos.push({
@@ -492,7 +502,8 @@ async function saveVideo(id){
       date,
       time,
       status,
-      desc
+      desc,
+      notes
     });
   }
   persistData();
@@ -813,6 +824,8 @@ function openVideoModal(id = null){
     </select>
     <label>Descrição / Roteiro</label>
     <textarea id="vDesc" placeholder="Ideia das cenas, músicas, etc.">${esc(v ? v.desc : "")}</textarea>
+    <label>Observações / Avisos extras (aparece no relatório e imagem)</label>
+    <textarea id="vNotes" placeholder="Ex.: Levar meião reserva, gravação no campo B, atenção à chuva...">${esc(v ? (v.notes || "") : "")}</textarea>
     <div class="form-actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
       <button class="secondary" onclick="closeModal()">Cancelar</button>
       ${id ? `<button type="button" class="secondary" style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openVideoImageModal('${id}')">📸 Gerar Imagem do Vídeo</button>` : ""}
@@ -2429,11 +2442,464 @@ function copyPlayerReportText(playerId) {
   });
 }
 
+
+/* --- Diário & Ocorrências do Time --- */
+
+function openTeamDiaryModal(id = null){
+  const item = id ? (data.teamDiary || []).find(x => x.id === id) : null;
+  const today = new Date().toISOString().slice(0, 10);
+  modal(id ? "Editar Registro do Time" : "Novo Registro / Diário do Time", `
+    <label>Título do acontecimento ou necessidade</label>
+    <input id="tdTitle" value="${esc(item ? item.title : "")}" placeholder="Ex.: Comprar novos meiões, Reunião de diretoria...">
+    
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div>
+        <label>Categoria</label>
+        <select id="tdCategory">
+          <option value="Necessidade" ${item && item.category === "Necessidade" ? "selected" : ""}>🛒 Necessidade / Compras</option>
+          <option value="Ocorrência" ${item && item.category === "Ocorrência" ? "selected" : ""}>📢 Ocorrência / Acontecimento</option>
+          <option value="Decisão" ${item && item.category === "Decisão" ? "selected" : ""}>🎯 Decisão da Diretoria</option>
+          <option value="Ideia" ${item && item.category === "Ideia" ? "selected" : ""}>💡 Ideia & Melhoria</option>
+          <option value="Geral" ${item && item.category === "Geral" ? "selected" : ""}>📋 Comunicado Geral</option>
+        </select>
+      </div>
+      <div>
+        <label>Prioridade</label>
+        <select id="tdPriority">
+          <option value="Urgente" ${item && item.priority === "Urgente" ? "selected" : ""}>🔴 Urgente</option>
+          <option value="Importante" ${item && item.priority === "Importante" ? "selected" : ""}>🟡 Importante</option>
+          <option value="Normal" ${!item || item.priority === "Normal" ? "selected" : ""}>🟢 Normal</option>
+          <option value="Informativo" ${item && item.priority === "Informativo" ? "selected" : ""}>🔵 Informativo</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div>
+        <label>Status</label>
+        <select id="tdStatus">
+          <option value="Pendente" ${!item || item.status === "Pendente" ? "selected" : ""}>⏳ Pendente / A Fazer</option>
+          <option value="Em Andamento" ${item && item.status === "Em Andamento" ? "selected" : ""}>🔄 Em Andamento</option>
+          <option value="Concluído" ${item && item.status === "Concluído" ? "selected" : ""}>✅ Concluído / Resolvido</option>
+        </select>
+      </div>
+      <div>
+        <label>Data</label>
+        <input id="tdDate" type="date" value="${item ? item.date : today}">
+      </div>
+    </div>
+
+    <label>Responsável / Quem está cuidando (opcional)</label>
+    <input id="tdAuthor" value="${esc(item ? (item.author || "") : "")}" placeholder="Ex.: Diretoria, Treinador, Presidente...">
+
+    <label>Descrição detalhada / O que precisa ser feito</label>
+    <textarea id="tdDesc" placeholder="Descreva os detalhes, valores se houver, prazos e o que é necessário...">${esc(item ? item.desc : "")}</textarea>
+
+    <div class="form-actions">
+      <button class="secondary" onclick="closeModal()">Cancelar</button>
+      <button class="primary" onclick="saveTeamDiary('${id || ""}')">Salvar</button>
+    </div>
+  `);
+}
+
+async function saveTeamDiary(id = ""){
+  const title = document.getElementById("tdTitle").value.trim();
+  const category = document.getElementById("tdCategory").value;
+  const priority = document.getElementById("tdPriority").value;
+  const status = document.getElementById("tdStatus").value;
+  const date = document.getElementById("tdDate").value;
+  const author = document.getElementById("tdAuthor").value.trim();
+  const desc = document.getElementById("tdDesc").value.trim();
+
+  if(!title) return alert("Digite o título do registro.");
+  if(!date) return alert("Selecione a data.");
+
+  if(!Array.isArray(data.teamDiary)) data.teamDiary = [];
+
+  if(id){
+    const item = data.teamDiary.find(x => x.id === id);
+    if(item){
+      item.title = title;
+      item.category = category;
+      item.priority = priority;
+      item.status = status;
+      item.date = date;
+      item.author = author;
+      item.desc = desc;
+      item.updatedAt = new Date().toISOString();
+    }
+  } else {
+    data.teamDiary.unshift({
+      id: crypto.randomUUID(),
+      title,
+      category,
+      priority,
+      status,
+      date,
+      author,
+      desc,
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  persistData();
+  closeModal();
+}
+
+async function deleteTeamDiary(id){
+  if(confirm("Excluir este registro do diário do time?")){
+    data.teamDiary = (data.teamDiary || []).filter(x => x.id !== id);
+    persistData();
+  }
+}
+
+function toggleTeamDiaryStatus(id){
+  const item = (data.teamDiary || []).find(x => x.id === id);
+  if(!item) return;
+  item.status = item.status === "Concluído" ? "Pendente" : "Concluído";
+  persistData();
+}
+
+function setTeamDiaryFilter(filter, btn){
+  currentTeamDiaryFilter = filter;
+  document.querySelectorAll("#teamDiary .filter-tab").forEach(b => b.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  renderTeamDiary();
+}
+
+function renderTeamDiary(){
+  const listEl = document.getElementById("teamDiaryList");
+  if(!listEl) return;
+
+  const items = data.teamDiary || [];
+  const filtered = items.filter(it => {
+    if(currentTeamDiaryFilter === "all") return true;
+    if(currentTeamDiaryFilter === "Pendente") return it.status === "Pendente" || it.status === "Em Andamento";
+    if(currentTeamDiaryFilter === "Concluído") return it.status === "Concluído";
+    return it.category === currentTeamDiaryFilter;
+  });
+
+  const catIcons = {
+    "Necessidade": "🛒",
+    "Ocorrência": "📢",
+    "Decisão": "🎯",
+    "Ideia": "💡",
+    "Geral": "📋"
+  };
+
+  const priorityStyles = {
+    "Urgente": "background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;",
+    "Importante": "background:#78350f;color:#fef08a;border:1px solid #f59e0b;",
+    "Normal": "background:#14532d;color:#86efac;border:1px solid #22c55e;",
+    "Informativo": "background:#1e3a5f;color:#93c5fd;border:1px solid #3b82f6;"
+  };
+
+  const statusStyles = {
+    "Pendente": "background:#334155;color:#e2e8f0;border:1px solid #64748b;",
+    "Em Andamento": "background:#1e3a5f;color:#93c5fd;border:1px solid #3b82f6;",
+    "Concluído": "background:#14532d;color:#86efac;border:1px solid #22c55e;"
+  };
+
+  listEl.innerHTML = filtered.length ? filtered.map(it => {
+    const isDone = it.status === "Concluído";
+    const pStyle = priorityStyles[it.priority] || priorityStyles["Normal"];
+    const sStyle = statusStyles[it.status] || statusStyles["Pendente"];
+    const icon = catIcons[it.category] || "📋";
+
+    return `
+      <div class="item" style="${isDone ? 'opacity:0.75;border-left:5px solid #22c55e;' : (it.priority === 'Urgente' ? 'border-left:5px solid #ef4444;background:rgba(239,68,68,0.05);' : 'border-left:5px solid #3b82f6;')}">
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="tag" style="background:#1e293b;color:#4ade80;font-weight:bold;">${icon} ${esc(it.category || "Registro")}</span>
+            <span class="tag" style="${pStyle}font-weight:bold;">${esc(it.priority || "Normal")}</span>
+            <span class="tag" style="${sStyle}font-weight:bold;">${esc(it.status || "Pendente")}</span>
+            <small class="muted" style="margin-left:4px;">📅 ${fmtDate(it.date)}</small>
+            ${it.author ? `<small class="muted">• 👤 ${esc(it.author)}</small>` : ""}
+          </div>
+          <h3 style="font-size:18px;margin-bottom:6px;color:#fff;${isDone ? 'text-decoration:line-through;color:#94a3b8;' : ''}">${esc(it.title)}</h3>
+          ${it.desc ? `<p style="white-space:pre-wrap;margin-bottom:8px;color:#cbd5df;font-size:14px;line-height:1.5;">${esc(it.desc)}</p>` : ""}
+        </div>
+        <div class="actions" style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button style="${isDone ? 'background:#334155;color:#e2e8f0;' : 'background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;'}" onclick="toggleTeamDiaryStatus('${it.id}')">
+            ${isDone ? '↩️ Reabrir' : '✅ Concluir'}
+          </button>
+          <button onclick="openTeamDiaryModal('${it.id}')">Editar</button>
+          <button class="danger" onclick="deleteTeamDiary('${it.id}')">Excluir</button>
+        </div>
+      </div>
+    `;
+  }).join("") : `<div class="empty">Nenhum registro encontrado no diário do time nesta categoria.</div>`;
+}
+
+/* --- Histórico & Resumo Mensal Automático --- */
+
+function formatMonthLabel(ym){
+  if(!ym) return "";
+  const parts = ym.split("-");
+  const y = parts[0];
+  const m = parts[1];
+  const names = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+  const idx = parseInt(m, 10) - 1;
+  return `${names[idx] || m} de ${y}`;
+}
+
+function getAvailableMonths(){
+  const set = new Set();
+  const currentYM = new Date().toISOString().slice(0, 7);
+  set.add(currentYM);
+
+  // Inclui últimos 3 meses do calendário para navegação rápida
+  const now = new Date();
+  for(let i = 1; i <= 3; i++){
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    set.add(d.toISOString().slice(0, 7));
+  }
+
+  // Coleta meses reais existentes em todos os dados
+  (data.videos || []).forEach(v => { if(v.date) set.add(v.date.slice(0, 7)); });
+  (data.warnings || []).forEach(w => {
+    const d = w.date || (w.postedAt ? w.postedAt.slice(0, 10) : "");
+    if(d) set.add(d.slice(0, 7));
+  });
+  (data.records || []).forEach(r => { if(r.date) set.add(r.date.slice(0, 7)); });
+  (data.teamDiary || []).forEach(d => {
+    const dt = d.date || (d.createdAt ? d.createdAt.slice(0, 10) : "");
+    if(dt) set.add(dt.slice(0, 7));
+  });
+
+  return Array.from(set).sort().reverse();
+}
+
+function selectMonthlyMonth(ym){
+  selectedMonthlyMonth = ym;
+  renderMonthly();
+}
+
+function setMonthlyViewFilter(filter, btn){
+  currentMonthlyFilter = filter;
+  document.querySelectorAll("#monthly .filter-tab").forEach(b => b.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  renderMonthly();
+}
+
+function renderMonthly(){
+  const months = getAvailableMonths();
+  if(!selectedMonthlyMonth || !months.includes(selectedMonthlyMonth)){
+    selectedMonthlyMonth = months[0] || new Date().toISOString().slice(0, 7);
+  }
+
+  // 1. Barra de seleção de mês dinâmica
+  const selectorEl = document.getElementById("monthlyMonthSelector");
+  if(selectorEl){
+    selectorEl.innerHTML = months.map(ym => `
+      <button class="month-btn ${ym === selectedMonthlyMonth ? 'active' : ''}" onclick="selectMonthlyMonth('${ym}')">
+        📅 ${formatMonthLabel(ym)}
+      </button>
+    `).join("");
+  }
+
+  // 2. Coleta de dados do mês selecionado
+  const mVideos = (data.videos || []).filter(v => (v.date || "").startsWith(selectedMonthlyMonth));
+  const mWarnings = (data.warnings || []).filter(w => {
+    const d = w.date || (w.postedAt ? w.postedAt.slice(0, 10) : "");
+    return d.startsWith(selectedMonthlyMonth);
+  });
+  const mRecords = (data.records || []).filter(r => (r.date || "").startsWith(selectedMonthlyMonth));
+  const mDiary = (data.teamDiary || []).filter(d => {
+    const dt = d.date || (d.createdAt ? d.createdAt.slice(0, 10) : "");
+    return dt.startsWith(selectedMonthlyMonth);
+  });
+
+  // 3. Atualizar cards numéricos de métricas
+  const elVid = document.getElementById("monthlyCountVideos");
+  if(elVid) elVid.textContent = mVideos.length;
+  const elWarn = document.getElementById("monthlyCountWarnings");
+  if(elWarn) elWarn.textContent = mWarnings.length;
+  const elRec = document.getElementById("monthlyCountRecords");
+  if(elRec) elRec.textContent = mRecords.length;
+  const elDia = document.getElementById("monthlyCountDiary");
+  if(elDia) elDia.textContent = mDiary.length;
+
+  // 4. Atualizar badges nos botões das sub-abas
+  const tVid = document.getElementById("mTabCountVideos");
+  if(tVid) tVid.textContent = mVideos.length;
+  const tWarn = document.getElementById("mTabCountWarnings");
+  if(tWarn) tWarn.textContent = mWarnings.length;
+  const tRec = document.getElementById("mTabCountRecords");
+  if(tRec) tRec.textContent = mRecords.length;
+  const tDia = document.getElementById("mTabCountDiary");
+  if(tDia) tDia.textContent = mDiary.length;
+
+  // 5. Renderizar lista de itens de acordo com o filtro
+  const contentEl = document.getElementById("monthlyContentList");
+  if(!contentEl) return;
+
+  const htmlSections = [];
+
+  // Vídeos do Mês
+  if(currentMonthlyFilter === "all" || currentMonthlyFilter === "videos"){
+    if(mVideos.length){
+      htmlSections.push(`
+        <div style="margin-bottom:12px;">
+          <h3 style="color:#38bdf8;display:flex;align-items:center;gap:8px;font-size:18px;border-bottom:1px solid #1e293b;padding-bottom:6px;">
+            🎬 Vídeos Agendados no Mês (${mVideos.length})
+          </h3>
+          <div class="list">
+            ${mVideos.map(v => `
+              <div class="item" style="border-left:4px solid #38bdf8;">
+                <div style="flex:1;">
+                  <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+                    <span class="tag" style="background:#0284c7;color:#fff;font-weight:bold;">${esc(v.status)}</span>
+                    <small class="muted">📅 ${fmtDate(v.date)} ${v.time ? "às " + v.time : ""}</small>
+                  </div>
+                  <h3 style="font-size:17px;color:#fff;margin-bottom:6px;">${esc(v.title)}</h3>
+                  ${v.desc ? `<p style="color:#cbd5df;margin-bottom:6px;font-size:14px;">${esc(v.desc)}</p>` : ""}
+                  ${v.notes ? `<div style="padding:6px 10px;background:#142332;border-left:3px solid #38bdf8;border-radius:4px;font-size:13px;color:#94a3b8;"><strong>📌 Observações:</strong> ${esc(v.notes)}</div>` : ""}
+                </div>
+                <div class="actions">
+                  <button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openVideoImageModal('${v.id}')">📸 Gerar Imagem</button>
+                  <button onclick="copyVideoText('${v.id}')">📋 Copiar</button>
+                  <button onclick="openVideoModal('${v.id}')">Editar</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `);
+    } else if(currentMonthlyFilter === "videos"){
+      htmlSections.push(`<div class="empty">Nenhum vídeo registrado para ${formatMonthLabel(selectedMonthlyMonth)}.</div>`);
+    }
+  }
+
+  // Advertências do Mês
+  if(currentMonthlyFilter === "all" || currentMonthlyFilter === "warnings"){
+    if(mWarnings.length){
+      htmlSections.push(`
+        <div style="margin-bottom:12px;">
+          <h3 style="color:#f59e0b;display:flex;align-items:center;gap:8px;font-size:18px;border-bottom:1px solid #1e293b;padding-bottom:6px;">
+            ⚠️ Advertências Registradas no Mês (${mWarnings.length})
+          </h3>
+          <div class="list">
+            ${mWarnings.map(w => {
+              const p = data.players.find(x => x.id === w.playerId);
+              const hasPhoto = p && p.photo;
+              return `
+                <div class="item warning" style="border-left:5px solid #f59e0b;">
+                  <div style="display:flex;gap:12px;align-items:flex-start;flex:1;">
+                    ${hasPhoto ? `
+                      <img src="${p.photo}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;border:1px solid #2e8b57;">
+                    ` : `
+                      <div style="width:48px;height:48px;border-radius:8px;background:#1e293b;display:flex;align-items:center;justify-content:center;font-size:20px;">👤</div>
+                    `}
+                    <div style="flex:1;">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                        <h4 style="margin:0;font-size:16px;color:#fff;">${esc(playerName(w.playerId))}</h4>
+                        <span class="tag" style="background:#78350f;color:#fef08a;font-weight:bold;">${esc(w.reason || "Advertência")}</span>
+                        <small class="muted">📅 ${fmtDate(w.date)}</small>
+                      </div>
+                      ${w.desc ? `<p style="margin:4px 0;color:#cbd5df;font-size:14px;">${esc(w.desc)}</p>` : ""}
+                      ${w.postedAt ? `<small class="muted" style="font-size:11px;">Postado em: ${new Date(w.postedAt).toLocaleString("pt-BR")}</small>` : ""}
+                    </div>
+                  </div>
+                  <div class="actions">
+                    ${w.playerId ? `<button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openPlayerReportModal('${w.playerId}')">📄 Relatório Atleta</button>` : ""}
+                    <button class="danger" onclick="deleteWarning('${w.id}')">Excluir</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `);
+    } else if(currentMonthlyFilter === "warnings"){
+      htmlSections.push(`<div class="empty">Nenhuma advertência registrada para ${formatMonthLabel(selectedMonthlyMonth)}.</div>`);
+    }
+  }
+
+  // Partidas & Treinos do Mês
+  if(currentMonthlyFilter === "all" || currentMonthlyFilter === "records"){
+    if(mRecords.length){
+      const icons = { "Partida": "⚽", "Treino": "🏃", "Evento": "🏆", "Aviso": "📢" };
+      htmlSections.push(`
+        <div style="margin-bottom:12px;">
+          <h3 style="color:#4ade80;display:flex;align-items:center;gap:8px;font-size:18px;border-bottom:1px solid #1e293b;padding-bottom:6px;">
+            ⚽ Partidas, Treinos & Eventos no Mês (${mRecords.length})
+          </h3>
+          <div class="list">
+            ${mRecords.map(r => {
+              const icon = icons[r.type] || "📋";
+              return `
+                <div class="item" style="border-left:4px solid #2e8b57;">
+                  <div style="flex:1;">
+                    <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+                      <span class="tag" style="background:#22303c;color:#4ade80;font-weight:bold;">${icon} ${esc(r.type || "Registro")}</span>
+                      <small class="muted">${r.date ? fmtDate(r.date) : ""}</small>
+                    </div>
+                    <h3 style="font-size:17px;color:#fff;margin-bottom:6px;">${esc(r.code || "Sem título")}</h3>
+                    ${r.desc ? `<p style="white-space:pre-wrap;margin-bottom:6px;color:#cbd5df;font-size:14px;">${esc(r.desc)}</p>` : ""}
+                  </div>
+                  <div class="actions">
+                    <button class="danger" onclick="deleteRecord('${r.id}')">Excluir</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `);
+    } else if(currentMonthlyFilter === "records"){
+      htmlSections.push(`<div class="empty">Nenhuma partida ou evento registrado para ${formatMonthLabel(selectedMonthlyMonth)}.</div>`);
+    }
+  }
+
+  // Diário do Time do Mês
+  if(currentMonthlyFilter === "all" || currentMonthlyFilter === "diary"){
+    if(mDiary.length){
+      htmlSections.push(`
+        <div style="margin-bottom:12px;">
+          <h3 style="color:#a78bfa;display:flex;align-items:center;gap:8px;font-size:18px;border-bottom:1px solid #1e293b;padding-bottom:6px;">
+            📝 Diário & Ocorrências do Clube (${mDiary.length})
+          </h3>
+          <div class="list">
+            ${mDiary.map(it => `
+              <div class="item" style="border-left:4px solid #8b5cf6;">
+                <div style="flex:1;">
+                  <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+                    <span class="tag" style="background:#1e1b4b;color:#c084fc;font-weight:bold;">${esc(it.category || "Registro")}</span>
+                    <span class="tag" style="background:#1e293b;color:#cbd5df;">${esc(it.status || "Pendente")}</span>
+                    <small class="muted">📅 ${fmtDate(it.date)}</small>
+                  </div>
+                  <h3 style="font-size:17px;color:#fff;margin-bottom:6px;">${esc(it.title)}</h3>
+                  ${it.desc ? `<p style="white-space:pre-wrap;color:#cbd5df;font-size:14px;">${esc(it.desc)}</p>` : ""}
+                </div>
+                <div class="actions">
+                  <button onclick="openTeamDiaryModal('${it.id}')">Editar</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `);
+    } else if(currentMonthlyFilter === "diary"){
+      htmlSections.push(`<div class="empty">Nenhum registro de diário para ${formatMonthLabel(selectedMonthlyMonth)}.</div>`);
+    }
+  }
+
+  if(htmlSections.length === 0){
+    contentEl.innerHTML = `<div class="empty">Nenhum registro encontrado para ${formatMonthLabel(selectedMonthlyMonth)}. Registre advertências, vídeos, partidas ou anotações para visualizar aqui!</div>`;
+  } else {
+    contentEl.innerHTML = htmlSections.join("");
+  }
+}
+
 function renderAll(){
   document.getElementById("countPlayers").textContent = data.players.length;
   document.getElementById("countIds").textContent = data.records.length;
   document.getElementById("countWarnings").textContent = data.warnings.length;
   document.getElementById("countVideos").textContent = data.videos.length;
+  if(document.getElementById("countTeamDiary")) {
+    document.getElementById("countTeamDiary").textContent = (data.teamDiary || []).length;
+  }
 
   document.getElementById("playersList").innerHTML = data.players.length ? data.players.map(p => {
     const ws = data.warnings.filter(w => w.playerId === p.id).length;
@@ -2526,6 +2992,11 @@ function renderAll(){
           <span class="tag">${esc(v.status)}</span>
           <p>${fmtDate(v.date)} ${v.time ? "às " + v.time : ""}</p>
           <p>${esc(v.desc)}</p>
+          ${v.notes ? `
+            <div style="margin-top:8px;padding:8px 12px;background:#142332;border-left:3px solid #38bdf8;border-radius:6px;font-size:13px;color:#cbd5e1;">
+              <strong style="color:#38bdf8;">📌 Observações:</strong> ${esc(v.notes)}
+            </div>
+          ` : ''}
         </div>
         <div class="actions">
           <button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openVideoImageModal('${v.id}')">📸 Compartilhar Imagem</button>
@@ -2536,6 +3007,9 @@ function renderAll(){
       </div>
     `;
   }).join("") : `<div class="empty">Nenhum vídeo agendado.</div>`;
+
+  renderTeamDiary();
+  renderMonthly();
 }
 
 /* --- Eventos Globais --- */
@@ -2803,7 +3277,14 @@ async function renderVideoProgramCanvas(videoId, themeIndex = null) {
   const titleHeightCalculated = measureMultiLineHeight(tempCtx, v.title, cardW - 80, 46);
   const titleBoxH = Math.max(150, titleHeightCalculated + 85);
 
-  const neededH = 260 + titleBoxH + 155 + 105 + descBoxH + 175 + 130 + 100;
+  let notesBoxH = 0;
+  if (v.notes) {
+    tempCtx.font = "22px sans-serif";
+    const notesHeightCalc = measureMultiLineHeight(tempCtx, v.notes, cardW - 70, 34);
+    notesBoxH = Math.max(130, notesHeightCalc + 85);
+  }
+
+  const neededH = 260 + titleBoxH + 155 + 105 + descBoxH + (v.notes ? notesBoxH + 20 : 0) + 175 + 130 + 100;
   const H = Math.max(1350, neededH);
 
   const canvas = document.createElement("canvas");
@@ -2995,6 +3476,37 @@ async function renderVideoProgramCanvas(videoId, themeIndex = null) {
   ctx.restore();
 
   curY += descBoxH + 20;
+
+  // 8.1. Card de Observações Extras (se houver)
+  if (v.notes) {
+    ctx.save();
+    ctx.fillStyle = theme.cardBg;
+    ctx.beginPath();
+    ctx.roundRect(cardX, curY, cardW, notesBoxH, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText("📌 OBSERVAÇÕES & AVISOS EXTRAS", cardX + 35, curY + 40);
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cardX + 35, curY + 54);
+    ctx.lineTo(cardX + cardW - 35, curY + 54);
+    ctx.stroke();
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "22px sans-serif";
+    wrapCanvasMultiLineText(ctx, v.notes, cardX + 35, curY + 92, cardW - 70, 34, 25);
+    ctx.restore();
+
+    curY += notesBoxH + 20;
+  }
 
   // 9. Card de Aviso Geral ao Elenco
   const castH = 160;
