@@ -305,6 +305,45 @@ function setRecordFilter(filter, btn){
   renderRecords();
 }
 
+function updateMatchStatusFields(){
+  const st = document.getElementById("rMatchStatus") ? document.getElementById("rMatchStatus").value : "realizado";
+  const box = document.getElementById("rMatchSpecificFields");
+  if(!box) return;
+  const today = new Date().toISOString().slice(0, 10);
+
+  if(st === "agendado"){
+    box.innerHTML = `
+      <label>Time adversário</label>
+      <input id="rOpponent" placeholder="Ex.: Rival FC, Manchester da Vila">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div><label>Data prevista do jogo</label><input id="rDate" type="date" value="${today}"></div>
+        <div><label>Horário previsto</label><input id="rTime" type="time" value="16:00"></div>
+      </div>
+      <label>Local / Campo</label>
+      <input id="rLocation" placeholder="Ex.: Campo Central, Arena Bairro">
+      <label>Convocação / Instruções para o time</label>
+      <textarea id="rDesc" placeholder="Ex.: Uniforme titular verde. Chegar com 30 minutos de antecedência."></textarea>
+    `;
+  } else {
+    box.innerHTML = `
+      <label>Time adversário</label>
+      <input id="rOpponent" placeholder="Ex.: Manchester da Vila, Rival FC">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div><label>Gols Cimy FC</label><input id="rGoalsUs" type="number" min="0" value="0"></div>
+        <div><label>Gols Adversário</label><input id="rGoalsThem" type="number" min="0" value="0"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div><label>Data da partida</label><input id="rDate" type="date" value="${today}"></div>
+        <div><label>Horário (opcional)</label><input id="rTime" type="time" value="16:00"></div>
+      </div>
+      <label>Local / Campo</label>
+      <input id="rLocation" placeholder="Ex.: Campo Central, Arena Bairro">
+      <label>Destaques / Gols / Escalação</label>
+      <textarea id="rDesc" placeholder="Ex.: 2 gols de Ícaro, 1 de Moisés. Jogo pegado no 2º tempo."></textarea>
+    `;
+  }
+}
+
 function updateRecordForm(){
   const cat = document.getElementById("rCategory").value;
   const container = document.getElementById("rFormFields");
@@ -312,19 +351,14 @@ function updateRecordForm(){
 
   if(cat === "Partida"){
     container.innerHTML = `
-      <label>Time adversário</label>
-      <input id="rOpponent" placeholder="Ex.: Manchester da Vila, Rival FC">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div><label>Gols Cimy FC</label><input id="rGoalsUs" type="number" min="0" value="0"></div>
-        <div><label>Gols Adversário</label><input id="rGoalsThem" type="number" min="0" value="0"></div>
-      </div>
-      <label>Data da partida</label>
-      <input id="rDate" type="date" value="${today}">
-      <label>Local / Campo</label>
-      <input id="rLocation" placeholder="Ex.: Campo Central, Arena Bairro">
-      <label>Destaques / Gols / Escalação</label>
-      <textarea id="rDesc" placeholder="Ex.: 2 gols de Ícaro, 1 de Moisés. Jogo pegado no 2º tempo."></textarea>
+      <label>Opção da Partida</label>
+      <select id="rMatchStatus" onchange="updateMatchStatusFields()">
+        <option value="agendado">📅 Agendar Jogo (Partida Futura / Programada)</option>
+        <option value="realizado" selected>⚽ Salvar Jogo Realizado (Resultado / Placar)</option>
+      </select>
+      <div id="rMatchSpecificFields" style="margin-top:10px;"></div>
     `;
+    updateMatchStatusFields();
   } else if(cat === "Treino"){
     container.innerHTML = `
       <label>Data do treino</label>
@@ -364,13 +398,12 @@ function updateRecordForm(){
 }
 
 function openRecordModal(){
-  modal("Novo registro do time", `
+  modal("Novo Registro de Partida ou Treino", `
     <label>Categoria do registro</label>
     <select id="rCategory" onchange="updateRecordForm()">
-      <option value="Partida">⚽ Partida</option>
+      <option value="Partida">⚽ Partida (Agendar ou Salvar Jogo)</option>
       <option value="Treino">🏃 Treino</option>
       <option value="Evento">🏆 Evento / Torneio</option>
-      <option value="Aviso">📢 Aviso / Comunicado</option>
     </select>
     <div id="rFormFields"></div>
     <div class="form-actions">
@@ -381,19 +414,88 @@ function openRecordModal(){
   updateRecordForm();
 }
 
+function openFinishMatchModal(recordId){
+  const r = data.records.find(x => x.id === recordId);
+  if(!r) return;
+  const opp = r.opponent || "Adversário";
+  modal("Registrar Placar do Jogo", `
+    <p style="color:#cbd5df;margin-bottom:12px;">Preencha o placar final do confronto contra <strong>${esc(opp)}</strong>:</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div><label>Gols Cimy FC</label><input id="finGoalsUs" type="number" min="0" value="0"></div>
+      <div><label>Gols ${esc(opp)}</label><input id="finGoalsThem" type="number" min="0" value="0"></div>
+    </div>
+    <label>Destaques / Gols / Observações</label>
+    <textarea id="finDesc" placeholder="Quem fez os gols, observações do jogo..."></textarea>
+    <div class="form-actions">
+      <button class="secondary" onclick="closeModal()">Cancelar</button>
+      <button class="primary" onclick="saveFinishedMatch('${r.id}')">Salvar Placar Final</button>
+    </div>
+  `);
+}
+
+function saveFinishedMatch(recordId){
+  const r = data.records.find(x => x.id === recordId);
+  if(!r) return;
+  const opp = r.opponent || "Adversário";
+  const gus = document.getElementById("finGoalsUs") ? document.getElementById("finGoalsUs").value || "0" : "0";
+  const gth = document.getElementById("finGoalsThem") ? document.getElementById("finGoalsThem").value || "0" : "0";
+  const desc = document.getElementById("finDesc") ? document.getElementById("finDesc").value.trim() : "";
+
+  r.matchStatus = "realizado";
+  r.goalsUs = gus;
+  r.goalsThem = gth;
+  r.code = `Cimy FC ${gus} x ${gth} ${opp} (Realizado)`;
+  const dateStr = r.matchDate || (r.date ? r.date.slice(0, 10) : "");
+  r.desc = `Status: ⚽ Jogo Realizado (Placar: Cimy FC ${gus} x ${gth} ${opp})\nData: ${fmtDate(dateStr)}${r.location ? " | Local: " + r.location : ""}\n${desc}`;
+  persistData();
+  closeModal();
+  renderAll();
+}
+
 async function saveRecord(){
   const cat = document.getElementById("rCategory").value;
   let code = "", details = "";
+  let matchStatus = "realizado";
+  let opp = "", gus = "0", gth = "0", mDate = "", mTime = "", loc = "", desc = "";
 
   if(cat === "Partida"){
-    const opp = document.getElementById("rOpponent").value.trim() || "Adversário";
-    const gus = document.getElementById("rGoalsUs").value || "0";
-    const gth = document.getElementById("rGoalsThem").value || "0";
-    const date = document.getElementById("rDate").value;
-    const loc = document.getElementById("rLocation").value.trim();
-    const desc = document.getElementById("rDesc").value.trim();
-    code = `Cimy FC ${gus} x ${gth} ${opp}`;
-    details = `Data: ${fmtDate(date)}${loc ? " | Local: " + loc : ""}\n${desc}`;
+    matchStatus = document.getElementById("rMatchStatus") ? document.getElementById("rMatchStatus").value : "realizado";
+    opp = (document.getElementById("rOpponent")?.value || "").trim() || "Adversário";
+    mDate = document.getElementById("rDate")?.value || new Date().toISOString().slice(0, 10);
+    mTime = document.getElementById("rTime")?.value || "";
+    loc = (document.getElementById("rLocation")?.value || "").trim();
+    desc = (document.getElementById("rDesc")?.value || "").trim();
+
+    if(matchStatus === "agendado"){
+      code = `Cimy FC vs ${opp} (Agendado)`;
+      details = `Status: 📅 Jogo Agendado\nData: ${fmtDate(mDate)}${mTime ? " às " + mTime : ""}${loc ? " | Local: " + loc : ""}\n${desc}`;
+    } else {
+      gus = document.getElementById("rGoalsUs")?.value || "0";
+      gth = document.getElementById("rGoalsThem")?.value || "0";
+      code = `Cimy FC ${gus} x ${gth} ${opp} (Realizado)`;
+      details = `Status: ⚽ Jogo Realizado (Placar: Cimy FC ${gus} x ${gth} ${opp})\nData: ${fmtDate(mDate)}${mTime ? " às " + mTime : ""}${loc ? " | Local: " + loc : ""}\n${desc}`;
+    }
+
+    const row = {
+      id: crypto.randomUUID(),
+      playerId: data.players[0]?.id || null,
+      code: code,
+      type: "Partida",
+      matchStatus: matchStatus,
+      opponent: opp,
+      goalsUs: gus,
+      goalsThem: gth,
+      matchDate: mDate,
+      matchTime: mTime,
+      location: loc,
+      desc: details.trim(),
+      date: mDate ? new Date(mDate + "T12:00:00").toISOString() : new Date().toISOString()
+    };
+    data.records.unshift(row);
+    persistData();
+    closeModal();
+    renderAll();
+    return;
   } else if(cat === "Treino"){
     const date = document.getElementById("rDate").value;
     const time = document.getElementById("rTime").value;
@@ -846,14 +948,21 @@ function renderRecords(){
   document.getElementById("recordsList").innerHTML = filtered.length
     ? [...filtered].map(r => {
         const icon = icons[r.type] || "📋";
+        const isPartida = r.type === "Partida";
+        const isAg = r.matchStatus === "agendado" || (r.code && r.code.includes("(Agendado)")) || (r.desc && r.desc.includes("Jogo Agendado"));
         const lines = (r.desc || "").split("\n");
         const headerInfo = lines[0] || "";
         const bodyNotes = lines.slice(1).join("\n");
         return `
-          <div class="item" style="border-left: 4px solid #2e8b57;">
+          <div class="item" style="border-left: 4px solid ${isPartida ? (isAg ? '#3b82f6' : '#22c55e') : '#2e8b57'};">
             <div style="flex:1;">
-              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
                 <span class="tag" style="background:#22303c;color:#4ade80;font-weight:bold;">${icon} ${esc(r.type || "Registro")}</span>
+                ${isPartida ? `
+                  <span class="tag" style="background:${isAg ? '#1e3a5f' : '#14532d'};color:${isAg ? '#93c5fd' : '#86efac'};font-weight:bold;border:1px solid ${isAg ? '#3b82f6' : '#22c55e'};">
+                    ${isAg ? '📅 AGENDADO' : '⚽ REALIZADO'}
+                  </span>
+                ` : ""}
                 ${headerInfo ? `<small class="muted">${esc(headerInfo)}</small>` : ""}
               </div>
               <h3 style="font-size:18px;margin-bottom:6px;color:#fff;">${esc(r.code || "Sem título")}</h3>
@@ -861,6 +970,7 @@ function renderRecords(){
               <small class="muted" style="font-size:11px;">${r.date ? "Registrado em " + new Date(r.date).toLocaleString("pt-BR") : ""}</small>
             </div>
             <div class="actions">
+              ${isPartida && isAg ? `<button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openFinishMatchModal('${r.id}')">⚽ Registrar Placar</button>` : ""}
               <button class="danger" onclick="deleteRecord('${r.id}')">Excluir</button>
             </div>
           </div>
@@ -2448,7 +2558,7 @@ function copyPlayerReportText(playerId) {
 function openTeamDiaryModal(id = null){
   const item = id ? (data.teamDiary || []).find(x => x.id === id) : null;
   const today = new Date().toISOString().slice(0, 10);
-  modal(id ? "Editar Registro do Time" : "Novo Registro / Diário do Time", `
+  modal(id ? "Editar Registro do Time" : "Novo Registro do Time", `
     <label>Título do acontecimento ou necessidade</label>
     <input id="tdTitle" value="${esc(item ? item.title : "")}" placeholder="Ex.: Comprar novos meiões, Reunião de diretoria...">
     
@@ -2547,7 +2657,7 @@ async function saveTeamDiary(id = ""){
 }
 
 async function deleteTeamDiary(id){
-  if(confirm("Excluir este registro do diário do time?")){
+  if(confirm("Excluir este registro do time?")){
     data.teamDiary = (data.teamDiary || []).filter(x => x.id !== id);
     persistData();
   }
@@ -2628,7 +2738,7 @@ function renderTeamDiary(){
         </div>
       </div>
     `;
-  }).join("") : `<div class="empty">Nenhum registro encontrado no diário do time nesta categoria.</div>`;
+  }).join("") : `<div class="empty">Nenhum registro do time encontrado nesta categoria.</div>`;
 }
 
 /* --- Histórico & Resumo Mensal Automático --- */
@@ -2828,17 +2938,25 @@ function renderMonthly(){
           <div class="list">
             ${mRecords.map(r => {
               const icon = icons[r.type] || "📋";
+              const isPartida = r.type === "Partida";
+              const isAg = r.matchStatus === "agendado" || (r.code && r.code.includes("(Agendado)")) || (r.desc && r.desc.includes("Jogo Agendado"));
               return `
-                <div class="item" style="border-left:4px solid #2e8b57;">
+                <div class="item" style="border-left:4px solid ${isPartida ? (isAg ? '#3b82f6' : '#22c55e') : '#2e8b57'};">
                   <div style="flex:1;">
-                    <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">
+                    <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
                       <span class="tag" style="background:#22303c;color:#4ade80;font-weight:bold;">${icon} ${esc(r.type || "Registro")}</span>
+                      ${isPartida ? `
+                        <span class="tag" style="background:${isAg ? '#1e3a5f' : '#14532d'};color:${isAg ? '#93c5fd' : '#86efac'};font-weight:bold;border:1px solid ${isAg ? '#3b82f6' : '#22c55e'};">
+                          ${isAg ? '📅 AGENDADO' : '⚽ REALIZADO'}
+                        </span>
+                      ` : ""}
                       <small class="muted">${r.date ? fmtDate(r.date) : ""}</small>
                     </div>
                     <h3 style="font-size:17px;color:#fff;margin-bottom:6px;">${esc(r.code || "Sem título")}</h3>
                     ${r.desc ? `<p style="white-space:pre-wrap;margin-bottom:6px;color:#cbd5df;font-size:14px;">${esc(r.desc)}</p>` : ""}
                   </div>
                   <div class="actions">
+                    ${isPartida && isAg ? `<button style="background:#1b4d2e;color:#86efac;border-color:#2e8b57;font-weight:bold;" onclick="openFinishMatchModal('${r.id}')">⚽ Registrar Placar</button>` : ""}
                     <button class="danger" onclick="deleteRecord('${r.id}')">Excluir</button>
                   </div>
                 </div>
@@ -2858,7 +2976,7 @@ function renderMonthly(){
       htmlSections.push(`
         <div style="margin-bottom:12px;">
           <h3 style="color:#a78bfa;display:flex;align-items:center;gap:8px;font-size:18px;border-bottom:1px solid #1e293b;padding-bottom:6px;">
-            📝 Diário & Ocorrências do Clube (${mDiary.length})
+            📋 Registros do Time (${mDiary.length})
           </h3>
           <div class="list">
             ${mDiary.map(it => `
@@ -2881,7 +2999,7 @@ function renderMonthly(){
         </div>
       `);
     } else if(currentMonthlyFilter === "diary"){
-      htmlSections.push(`<div class="empty">Nenhum registro de diário para ${formatMonthLabel(selectedMonthlyMonth)}.</div>`);
+      htmlSections.push(`<div class="empty">Nenhum registro do time para ${formatMonthLabel(selectedMonthlyMonth)}.</div>`);
     }
   }
 
@@ -3687,4 +3805,620 @@ function copyVideoText(videoId) {
   }).catch(() => {
     alert("Não foi possível copiar o texto automaticamente.");
   });
+}
+
+
+/* --- Relatório Mensal em Imagem & Compartilhamento --- */
+
+async function renderMonthlyReportCanvas(monthYm = null) {
+  const ym = monthYm || selectedMonthlyMonth || new Date().toISOString().slice(0, 7);
+  const mVideos = (data.videos || []).filter(v => (v.date || "").startsWith(ym));
+  const mWarnings = (data.warnings || []).filter(w => {
+    const d = w.date || (w.postedAt ? w.postedAt.slice(0, 10) : "");
+    return d.startsWith(ym);
+  });
+  const mRecords = (data.records || []).filter(r => (r.date || "").startsWith(ym));
+  const mDiary = (data.teamDiary || []).filter(d => {
+    const dt = d.date || (d.createdAt ? d.createdAt.slice(0, 10) : "");
+    return dt.startsWith(ym);
+  });
+
+  const canvas = document.createElement("canvas");
+  const W = 1080;
+  const ctx = canvas.getContext("2d");
+
+  // Cálculo de altura dinâmica adaptável
+  let estimatedHeight = 560; // Topo, Cabeçalho e Métricas
+  
+  // Seção 1: Partidas & Treinos
+  estimatedHeight += 75;
+  if (mRecords.length) {
+    mRecords.forEach(r => {
+      estimatedHeight += 125;
+      if (r.desc && r.desc.length > 80) estimatedHeight += 40;
+    });
+  } else {
+    estimatedHeight += 65;
+  }
+
+  // Seção 2: Vídeos
+  estimatedHeight += 75;
+  if (mVideos.length) {
+    mVideos.forEach(v => {
+      estimatedHeight += 125;
+      if (v.notes) estimatedHeight += 40;
+    });
+  } else {
+    estimatedHeight += 65;
+  }
+
+  // Seção 3: Advertências
+  estimatedHeight += 75;
+  if (mWarnings.length) {
+    mWarnings.forEach(w => {
+      estimatedHeight += 105;
+      if (w.desc && w.desc.length > 80) estimatedHeight += 30;
+    });
+  } else {
+    estimatedHeight += 65;
+  }
+
+  // Seção 4: Registros do Time
+  estimatedHeight += 75;
+  if (mDiary.length) {
+    mDiary.forEach(d => {
+      estimatedHeight += 105;
+      if (d.desc && d.desc.length > 80) estimatedHeight += 30;
+    });
+  } else {
+    estimatedHeight += 65;
+  }
+
+  estimatedHeight += 190; // Rodapé e margem de segurança
+  const H = Math.max(1280, Math.ceil(estimatedHeight));
+
+  canvas.width = W;
+  canvas.height = H;
+
+  // Fundo gradiente em tom verde floresta atlética
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, "#05180f");
+  bgGrad.addColorStop(0.5, "#0b261a");
+  bgGrad.addColorStop(1, "#04140c");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Moldura com acabamento suave
+  ctx.save();
+  ctx.strokeStyle = "#2e8b57";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(30, 30, W - 60, H - 60);
+
+  ctx.strokeStyle = "rgba(74, 222, 128, 0.45)";
+  ctx.lineWidth = 2;
+  drawEcoCorners(ctx, 42, 42, W - 84, H - 84, 40);
+  ctx.restore();
+
+  const cardX = 60;
+  const cardW = W - 120;
+  let curY = 65;
+
+  // Bloco do Cabeçalho
+  const headH = 175;
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 32, 22, 0.90)";
+  ctx.beginPath();
+  ctx.roundRect(cardX, curY, cardW, headH, 18);
+  ctx.fill();
+  ctx.strokeStyle = "#2e8b57";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#4ade80";
+  ctx.font = "900 36px sans-serif";
+  ctx.fillText("⚽ CIMY FC", W / 2, curY + 52);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 26px sans-serif";
+  ctx.fillText("RELATÓRIO MENSAL — " + formatMonthLabel(ym).toUpperCase(), W / 2, curY + 98);
+
+  ctx.fillStyle = "#86efac";
+  ctx.font = "16px sans-serif";
+  ctx.fillText("🌿 Gestão Esportiva, Consciência Ambiental & Balanço Geral", W / 2, curY + 132);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Gerado em " + new Date().toLocaleDateString("pt-BR") + " às " + new Date().toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"}), W / 2, curY + 158);
+  ctx.restore();
+
+  curY += headH + 20;
+
+  // 4 Cards de Métricas em Linha
+  const mBoxW = Math.floor((cardW - 36) / 4);
+  const mBoxH = 105;
+  const metricsList = [
+    { label: "Partidas & Treinos", val: mRecords.length, icon: "⚽", color: "#4ade80" },
+    { label: "Vídeos Agendados", val: mVideos.length, icon: "🎬", color: "#38bdf8" },
+    { label: "Advertências", val: mWarnings.length, icon: "⚠️", color: "#facc15" },
+    { label: "Registros do Time", val: mDiary.length, icon: "📋", color: "#c084fc" }
+  ];
+
+  metricsList.forEach((m, idx) => {
+    const bx = cardX + idx * (mBoxW + 12);
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 32, 22, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(bx, curY, mBoxW, mBoxH, 14);
+    ctx.fill();
+    ctx.strokeStyle = "#2e8b57";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = m.color;
+    ctx.font = "900 34px sans-serif";
+    ctx.fillText(`${m.icon} ${m.val}`, bx + mBoxW / 2, curY + 48);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText(m.label, bx + mBoxW / 2, curY + 82);
+    ctx.restore();
+  });
+
+  curY += mBoxH + 26;
+
+  function drawSectionTitle(title, count, icon, accentColor){
+    ctx.save();
+    ctx.fillStyle = accentColor;
+    ctx.font = "900 20px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`${icon} ${title} (${count})`, cardX + 10, curY + 22);
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cardX + 10, curY + 32);
+    ctx.lineTo(cardX + cardW - 10, curY + 32);
+    ctx.stroke();
+    ctx.restore();
+    curY += 46;
+  }
+
+  function drawEmptyMsg(msg){
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.font = "italic 16px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(msg, cardX + 15, curY + 22);
+    ctx.restore();
+    curY += 46;
+  }
+
+  // 1. Partidas & Treinos
+  drawSectionTitle("PARTIDAS, JOGOS & TREINOS", mRecords.length, "⚽", "#4ade80");
+  if(!mRecords.length){
+    drawEmptyMsg("Nenhuma partida ou treino registrado neste mês.");
+  } else {
+    mRecords.forEach(r => {
+      const isPartida = r.type === "Partida";
+      const isAg = r.matchStatus === "agendado" || (r.code && r.code.includes("(Agendado)")) || (r.desc && r.desc.includes("Jogo Agendado"));
+      
+      let badgeText = isPartida ? (isAg ? "📅 JOGO AGENDADO" : "⚽ JOGO REALIZADO") : `[${r.type.toUpperCase()}]`;
+      let badgeBg = isPartida ? (isAg ? "#1e3a5f" : "#14532d") : "#1f2937";
+      let badgeColor = isPartida ? (isAg ? "#93c5fd" : "#86efac") : "#cbd5e1";
+
+      const lines = (r.desc || "").split("\n");
+      const subInfo = lines[0] || (r.date ? "Data: " + fmtDate(r.date) : "");
+      const details = lines.slice(1).join(" • ") || "";
+
+      const itemH = details ? 122 : 92;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 32, 22, 0.75)";
+      ctx.beginPath();
+      ctx.roundRect(cardX, curY, cardW, itemH, 12);
+      ctx.fill();
+      ctx.strokeStyle = isPartida ? (isAg ? "#3b82f6" : "#22c55e") : "#2e8b57";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Badge de Status
+      ctx.fillStyle = badgeBg;
+      ctx.beginPath();
+      ctx.roundRect(cardX + 20, curY + 16, 175, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = badgeColor;
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(badgeText, cardX + 20 + 87, curY + 34);
+
+      // Título do Confronto / Treino
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px sans-serif";
+      const safeTitle = (r.code || "Sem título").replace(" (Agendado)", "").replace(" (Realizado)", "");
+      ctx.fillText(safeTitle, cardX + 210, curY + 35);
+
+      // SubInfo (Data / Local)
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(subInfo, cardX + 20, curY + 70);
+
+      // Detalhes / Placar / Destaques
+      if (details) {
+        ctx.fillStyle = "#cbd5df";
+        ctx.font = "14px sans-serif";
+        ctx.fillText(details.length > 115 ? details.slice(0, 112) + "..." : details, cardX + 20, curY + 98);
+      }
+
+      ctx.restore();
+      curY += itemH + 12;
+    });
+  }
+
+  curY += 10;
+
+  // 2. Vídeos Programados
+  drawSectionTitle("VÍDEOS PROGRAMADOS DO ELENCO", mVideos.length, "🎬", "#38bdf8");
+  if(!mVideos.length){
+    drawEmptyMsg("Nenhum vídeo programado neste mês.");
+  } else {
+    mVideos.forEach(v => {
+      const hasNotes = Boolean(v.notes);
+      const itemH = hasNotes ? 130 : 95;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+      ctx.beginPath();
+      ctx.roundRect(cardX, curY, cardW, itemH, 12);
+      ctx.fill();
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Status Badge
+      ctx.fillStyle = "#0369a1";
+      ctx.beginPath();
+      ctx.roundRect(cardX + 20, curY + 16, 140, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(v.status || "Vídeo", cardX + 20 + 70, curY + 34);
+
+      // Title & Date
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(v.title, cardX + 175, curY + 35);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(`📅 ${fmtDate(v.date)} ${v.time ? "às " + v.time : ""}`, cardX + cardW - 20, curY + 35);
+
+      // Desc
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#cbd5df";
+      ctx.font = "14px sans-serif";
+      const descText = v.desc || "Sem roteiro registrado";
+      ctx.fillText(descText.length > 120 ? descText.slice(0, 117) + "..." : descText, cardX + 20, curY + 70);
+
+      // Notes
+      if (hasNotes) {
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "13px sans-serif";
+        const noteText = "📌 Obs: " + v.notes;
+        ctx.fillText(noteText.length > 120 ? noteText.slice(0, 117) + "..." : noteText, cardX + 20, curY + 100);
+      }
+
+      ctx.restore();
+      curY += itemH + 12;
+    });
+  }
+
+  curY += 10;
+
+  // 3. Advertências
+  drawSectionTitle("HISTÓRICO DISCIPLINAR / ADVERTÊNCIAS", mWarnings.length, "⚠️", "#facc15");
+  if(!mWarnings.length){
+    drawEmptyMsg("Nenhuma advertência registrada neste mês.");
+  } else {
+    mWarnings.forEach(w => {
+      const p = data.players.find(x => x.id === w.playerId);
+      const numStr = p && p.number ? ` (#${p.number})` : "";
+      const pName = (p ? p.name.split(" [")[0] : "Atleta") + numStr;
+      const itemH = w.desc ? 100 : 78;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(28, 22, 10, 0.75)";
+      ctx.beginPath();
+      ctx.roundRect(cardX, curY, cardW, itemH, 12);
+      ctx.fill();
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Badge Reason
+      ctx.fillStyle = "#78350f";
+      ctx.beginPath();
+      ctx.roundRect(cardX + 20, curY + 16, 170, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(w.reason || "Advertência", cardX + 20 + 85, curY + 34);
+
+      // Player Name
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(pName, cardX + 205, curY + 35);
+
+      // Date
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(`📅 ${fmtDate(w.date)}`, cardX + cardW - 20, curY + 35);
+
+      if (w.desc) {
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#cbd5df";
+        ctx.font = "14px sans-serif";
+        ctx.fillText(w.desc.length > 120 ? w.desc.slice(0, 117) + "..." : w.desc, cardX + 20, curY + 72);
+      }
+
+      ctx.restore();
+      curY += itemH + 12;
+    });
+  }
+
+  curY += 10;
+
+  // 4. Registros do Time
+  drawSectionTitle("REGISTROS DO TIME (Ocorrências & Decisões)", mDiary.length, "📋", "#c084fc");
+  if(!mDiary.length){
+    drawEmptyMsg("Nenhum registro interno do time neste mês.");
+  } else {
+    mDiary.forEach(it => {
+      const isDone = it.status === "Concluído";
+      const itemH = it.desc ? 105 : 80;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(20, 15, 35, 0.75)";
+      ctx.beginPath();
+      ctx.roundRect(cardX, curY, cardW, itemH, 12);
+      ctx.fill();
+      ctx.strokeStyle = isDone ? "#22c55e" : "#8b5cf6";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Category Tag
+      ctx.fillStyle = isDone ? "#14532d" : "#2e1065";
+      ctx.beginPath();
+      ctx.roundRect(cardX + 20, curY + 16, 160, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = isDone ? "#86efac" : "#d8b4fe";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`[${it.category}] ${it.status}`, cardX + 20 + 80, curY + 34);
+
+      // Title
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(it.title, cardX + 195, curY + 35);
+
+      // Date / Responsible
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#a78bfa";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(`📅 ${fmtDate(it.date)}${it.responsible ? " • Resp: " + it.responsible : ""}`, cardX + cardW - 20, curY + 35);
+
+      if (it.desc) {
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#cbd5df";
+        ctx.font = "14px sans-serif";
+        ctx.fillText(it.desc.length > 120 ? it.desc.slice(0, 117) + "..." : it.desc, cardX + 20, curY + 75);
+      }
+
+      ctx.restore();
+      curY += itemH + 12;
+    });
+  }
+
+  curY += 25;
+
+  // Rodapé Oficial
+  const footH = 110;
+  const footY = Math.max(curY, H - 150);
+  ctx.save();
+  ctx.fillStyle = "rgba(10, 32, 22, 0.90)";
+  ctx.beginPath();
+  ctx.roundRect(cardX, footY, cardW, footH, 14);
+  ctx.fill();
+  ctx.strokeStyle = "#2e8b57";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#86efac";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("🌱 CIMY FC • FUTEBOL COM CONSCIÊNCIA AMBIENTAL", W / 2, footY + 42);
+
+  ctx.fillStyle = "#cbd5df";
+  ctx.font = "15px sans-serif";
+  ctx.fillText("Documento Oficial de Fechamento Mensal • União, Disciplina e Preservação da Natureza", W / 2, footY + 72);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+  ctx.font = "12px sans-serif";
+  ctx.fillText("Sistema de Gestão Cimy FC • Compartilhamento com o Elenco e Diretoria", W / 2, footY + 95);
+  ctx.restore();
+
+  return {
+    canvas,
+    monthYm: ym,
+    monthName: formatMonthLabel(ym)
+  };
+}
+
+async function openMonthlyReportImageModal(monthYm = null) {
+  const ym = monthYm || selectedMonthlyMonth || new Date().toISOString().slice(0, 7);
+  const result = await renderMonthlyReportCanvas(ym);
+  if (!result) return alert("Erro ao gerar imagem do relatório mensal.");
+
+  const dataUrl = result.canvas.toDataURL("image/png");
+  const monthName = formatMonthLabel(ym);
+
+  modal(`Relatório Mensal em Imagem — ${monthName}`, `
+    <div style="text-align:center;margin-bottom:12px;">
+      <p style="color:#9da9b5;font-size:14px;margin-bottom:10px;">
+        Imagem oficial com o balanço completo de <strong>${esc(monthName)}</strong> (jogos agendados/salvos, treinos, vídeos, disciplina e registros).
+      </p>
+      <div style="max-height:480px;overflow-y:auto;border-radius:12px;border:2px solid #2e8b57;display:inline-block;box-shadow:0 8px 30px rgba(0,0,0,0.5);width:100%;max-width:440px;">
+        <img id="monthlyReportPreviewImg" src="${dataUrl}" alt="Relatório Mensal ${esc(monthName)}" style="width:100%;height:auto;display:block;">
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;">
+      <button class="primary" style="background:#2e8b57;display:flex;align-items:center;gap:6px;font-weight:bold;" onclick="shareMonthlyReportImage('${ym}')">
+        📲 Compartilhar no WhatsApp / Celular
+      </button>
+      <button class="secondary" style="display:flex;align-items:center;gap:6px;" onclick="downloadMonthlyReportImage('${ym}')">
+        💾 Salvar / Baixar Imagem
+      </button>
+      <button class="secondary" onclick="copyMonthlySummaryText('${ym}')">
+        📋 Copiar Resumo em Texto
+      </button>
+      <button class="secondary" onclick="closeModal()">
+        Fechar
+      </button>
+    </div>
+  `);
+}
+
+async function downloadMonthlyReportImage(monthYm = null) {
+  const ym = monthYm || selectedMonthlyMonth || new Date().toISOString().slice(0, 7);
+  const result = await renderMonthlyReportCanvas(ym);
+  if (!result) return alert("Erro ao gerar imagem.");
+
+  const fileName = `cimyfc-relatorio-mensal-${ym}.png`;
+  const a = document.createElement("a");
+  a.href = result.canvas.toDataURL("image/png");
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+async function shareMonthlyReportImage(monthYm = null) {
+  const ym = monthYm || selectedMonthlyMonth || new Date().toISOString().slice(0, 7);
+  const result = await renderMonthlyReportCanvas(ym);
+  if (!result) return alert("Erro ao gerar imagem.");
+
+  const monthName = formatMonthLabel(ym);
+  const fileName = `cimyfc-relatorio-${ym}.png`;
+
+  result.canvas.toBlob(async (blob) => {
+    if (!blob) return alert("Erro ao processar imagem.");
+    const file = new File([blob], fileName, { type: "image/png" });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: `Relatório Mensal Cimy FC — ${monthName}`,
+          text: `⚽ Relatório Mensal Cimy FC — ${monthName}\nAtividades, Partidas, Disciplinar e Registros do Time.`,
+          files: [file]
+        });
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        console.warn("Erro ao compartilhar arquivo:", err);
+      }
+    }
+
+    downloadMonthlyReportImage(ym);
+  }, "image/png");
+}
+
+function copyMonthlySummaryText(monthYm = null){
+  const ym = monthYm || selectedMonthlyMonth || new Date().toISOString().slice(0, 7);
+  const mVideos = (data.videos || []).filter(v => (v.date || "").startsWith(ym));
+  const mWarnings = (data.warnings || []).filter(w => {
+    const d = w.date || (w.postedAt ? w.postedAt.slice(0, 10) : "");
+    return d.startsWith(ym);
+  });
+  const mRecords = (data.records || []).filter(r => (r.date || "").startsWith(ym));
+  const mDiary = (data.teamDiary || []).filter(d => {
+    const dt = d.date || (d.createdAt ? d.createdAt.slice(0, 10) : "");
+    return dt.startsWith(ym);
+  });
+
+  const lines = [
+    `⚽ CIMY FC — RESUMO DO MÊS: ${formatMonthLabel(ym).toUpperCase()}`,
+    `🌿 Relatório Oficial de Atividades, Disciplina e Registros`,
+    `----------------------------------------------------`,
+    `📊 BALANÇO GERAL:`,
+    `• Partidas & Treinos: ${mRecords.length}`,
+    `• Vídeos Programados: ${mVideos.length}`,
+    `• Advertências: ${mWarnings.length}`,
+    `• Registros do Time: ${mDiary.length}`,
+    ``
+  ];
+
+  if(mRecords.length){
+    lines.push(`⚽ PARTIDAS & TREINOS:`);
+    mRecords.forEach((r, idx) => {
+      const isAg = r.matchStatus === "agendado" || (r.code && r.code.includes("(Agendado)")) || (r.desc && r.desc.includes("Jogo Agendado"));
+      const tag = r.type === "Partida" ? (isAg ? "[📅 AGENDADO]" : "[⚽ REALIZADO]") : `[${r.type}]`;
+      lines.push(`${idx+1}. ${tag} ${r.code || "Sem título"}`);
+      if(r.desc) lines.push(`   ${r.desc.replace(/\n/g, "\n   ")}`);
+    });
+    lines.push(``);
+  }
+
+  if(mVideos.length){
+    lines.push(`🎬 VÍDEOS AGENDADOS:`);
+    mVideos.forEach((v, idx) => {
+      lines.push(`${idx+1}. [${v.status}] ${v.title} — 📅 ${fmtDate(v.date)} ${v.time ? "às " + v.time : ""}`);
+      if(v.desc) lines.push(`   Roteiro: ${v.desc}`);
+      if(v.notes) lines.push(`   Observações: ${v.notes}`);
+    });
+    lines.push(``);
+  }
+
+  if(mWarnings.length){
+    lines.push(`⚠️ HISTÓRICO DISCIPLINAR:`);
+    mWarnings.forEach((w, idx) => {
+      const p = data.players.find(x => x.id === w.playerId);
+      const num = p && p.number ? ` (#${p.number})` : "";
+      lines.push(`${idx+1}. ${playerName(w.playerId)}${num} — Motivo: ${w.reason} (📅 ${fmtDate(w.date)})`);
+      if(w.desc) lines.push(`   Detalhes: ${w.desc}`);
+    });
+    lines.push(``);
+  }
+
+  if(mDiary.length){
+    lines.push(`📋 REGISTROS DO TIME:`);
+    mDiary.forEach((d, idx) => {
+      lines.push(`${idx+1}. [${d.category}] ${d.title} — Status: ${d.status} (📅 ${fmtDate(d.date)})`);
+      if(d.responsible) lines.push(`   Responsável: ${d.responsible}`);
+      if(d.desc) lines.push(`   Detalhes: ${d.desc}`);
+    });
+    lines.push(``);
+  }
+
+  lines.push(`----------------------------------------------------`);
+  lines.push(`🌱 Cimy FC — Futebol com Consciência Ambiental`);
+
+  const fullText = lines.join("\n");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(fullText).then(() => {
+      alert("Resumo mensal copiado com sucesso para a área de transferência!");
+    }).catch(() => {
+      prompt("Copie o resumo mensal abaixo:", fullText);
+    });
+  } else {
+    prompt("Copie o resumo mensal abaixo:", fullText);
+  }
 }
