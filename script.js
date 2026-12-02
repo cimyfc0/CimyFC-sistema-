@@ -1620,8 +1620,8 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
   const hasExitRisk = player.exitRiskScore !== null && player.exitRiskScore !== undefined;
   const hasRatings = hasRating || hasExitRisk;
   const ratingsBoxH = hasRatings ? 95 : 0;
-  const neededH = 275 + cardH + (hasRatings ? (ratingsBoxH + 20) : 0) + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
-  const H = Math.max(1440, neededH);
+  const neededH = 215 + cardH + (hasRatings ? (ratingsBoxH + 20) : 0) + (hasRisk ? (alertBoxH + 25) : 0) + warningsBoxH + 280;
+  const H = Math.max(1380, neededH);
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -1648,36 +1648,26 @@ async function renderPlayerReportCanvas(playerId, themeIndex = null) {
   ctx.strokeRect(42, 42, W - 84, H - 84);
   ctx.restore();
 
-  // 4. CABEÇALHO DO CLUBE
+  // 4. CABEÇALHO DO CLUBE (LIMPO E DESTACADO)
   ctx.save();
-  // Tag do tema
-  ctx.fillStyle = theme.accent;
-  ctx.font = "bold 20px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(theme.badge, W / 2, 85);
-
   // Nome do clube
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 52px sans-serif";
-  ctx.fillText("⚽ CIMY FC", W / 2, 145);
+  ctx.font = "900 56px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("⚽ CIMY FC", W / 2, 115);
 
-  // Slogan ecológico
-  ctx.fillStyle = theme.accentLight;
-  ctx.font = "600 24px sans-serif";
-  ctx.fillText(`PROJETO MEIO AMBIENTE • ${theme.slogan.toUpperCase()}`, W / 2, 185);
-
-  // Linha divisória com ícone ecológico
-  ctx.strokeStyle = "rgba(255,255,255,0.2)";
+  // Linha divisória
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(120, 215);
-  ctx.lineTo(W - 120, 215);
+  ctx.moveTo(120, 150);
+  ctx.lineTo(W - 120, 150);
   ctx.stroke();
   ctx.restore();
 
   // 5. CARD PRINCIPAL DO ATLETA (ESTILO CURRÍCULO COM FOTO OU NORMAL)
   const cardX = 65;
-  const cardY = 245;
+  const cardY = 185;
   const cardW = W - 130;
 
   ctx.save();
@@ -2194,16 +2184,13 @@ async function openPlayerReportModal(playerId) {
 
   modal("Relatório do Jogador — Foto Decorada", `
     <div style="text-align:center;margin-bottom:12px;">
-      <p style="margin-bottom:8px;font-size:14px;color:#a3e635;">
-        🌱 <strong>Tema Ambiental Aplicado:</strong> <span id="reportThemeLabel">${esc(result.themeName)}</span> <span id="reportThemeCounter" style="opacity:0.85;font-size:12px;">(${currentReportThemeIndex + 1} de ${ECO_THEMES.length})</span>
-      </p>
       <div style="max-height:480px;overflow-y:auto;border-radius:12px;border:2px solid #2e8b57;display:inline-block;box-shadow:0 8px 30px rgba(0,0,0,0.5);">
         <img id="reportPreviewImg" src="${dataUrl}" alt="Relatório ${esc(result.playerName)}" style="width:100%;max-width:380px;height:auto;display:block;">
       </div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;">
       <button class="secondary" style="background:#1e3a1e;color:#86efac;border-color:#2e8b57;" onclick="cycleReportTheme('${playerId}')">
-        🎲 Mudar Decoração (${currentReportThemeIndex + 1}/${ECO_THEMES.length})
+        🎲 Mudar Decoração
       </button>
       <button class="primary" style="background:#2e8b57;" onclick="sharePlayerReportImage('${playerId}')">
         📲 Compartilhar Foto
@@ -2230,17 +2217,9 @@ async function cycleReportTheme(playerId) {
   if (img) {
     img.src = result.canvas.toDataURL("image/png");
   }
-  const themeLabel = document.getElementById("reportThemeLabel");
-  if (themeLabel) {
-    themeLabel.textContent = result.themeName;
-  }
-  const themeCounter = document.getElementById("reportThemeCounter");
-  if (themeCounter) {
-    themeCounter.textContent = `(${currentReportThemeIndex + 1} de ${ECO_THEMES.length})`;
-  }
   const btnChange = document.querySelector('button[onclick*="cycleReportTheme"]');
   if (btnChange) {
-    btnChange.textContent = `🎲 Mudar Decoração (${currentReportThemeIndex + 1}/${ECO_THEMES.length})`;
+    btnChange.textContent = "🎲 Mudar Decoração";
   }
 }
 
@@ -2298,8 +2277,7 @@ function copyPlayerReportText(playerId) {
     .sort((a, b) => new Date(b.postedAt || b.date) - new Date(a.postedAt || a.date));
 
   const textLines = [
-    `⚽ CIMY FC — RELATÓRIO DO ATLETA 🌱`,
-    `Tema: Meio Ambiente & Disciplina`,
+    `⚽ CIMY FC — RELATÓRIO DO ATLETA`, 
     `Jogador: ${parsed.cleanName}${parsed.number ? ` (#${parsed.number})` : ""}`,
     `Data/Hora de Emissão: ${new Date().toLocaleString("pt-BR")}`,
     `--------------------------------------`,
@@ -2734,30 +2712,26 @@ async function renderVideoProgramCanvas(videoId, themeIndex = null) {
   ctx.strokeRect(42, 42, W - 84, H - 84);
   ctx.restore();
 
-  // 4. Cabeçalho Oficial
+  // 4. Cabeçalho Oficial (Sem badge de tema)
   ctx.save();
-  ctx.fillStyle = theme.accent;
-  ctx.font = "bold 20px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(theme.badge, W / 2, 85);
-
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 52px sans-serif";
-  ctx.fillText("⚽ CIMY FC", W / 2, 145);
+  ctx.font = "900 56px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("⚽ CIMY FC", W / 2, 115);
 
   ctx.fillStyle = theme.accentLight;
   ctx.font = "bold 24px sans-serif";
-  ctx.fillText("PROGRAMAÇÃO DE VÍDEO DO ELENCO", W / 2, 185);
+  ctx.fillText("PROGRAMAÇÃO DE VÍDEO DO ELENCO", W / 2, 160);
 
   ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(120, 215);
-  ctx.lineTo(W - 120, 215);
+  ctx.moveTo(120, 190);
+  ctx.lineTo(W - 120, 190);
   ctx.stroke();
   ctx.restore();
 
-  let curY = 245;
+  let curY = 220;
 
   // 5. Card do Título do Vídeo
   ctx.save();
@@ -2977,16 +2951,13 @@ async function openVideoImageModal(videoId) {
 
   modal("Programação de Vídeo — Foto para o Elenco", `
     <div style="text-align:center;margin-bottom:12px;">
-      <p style="margin-bottom:8px;font-size:14px;color:#a3e635;">
-        🎬 <strong>Estilo Visual Aplicado:</strong> <span id="videoThemeLabel">${esc(result.themeName)}</span> <span id="videoThemeCounter" style="opacity:0.85;font-size:12px;">(${currentVideoThemeIndex + 1} de ${VIDEO_THEMES.length})</span>
-      </p>
       <div style="max-height:480px;overflow-y:auto;border-radius:12px;border:2px solid #2e8b57;display:inline-block;box-shadow:0 8px 30px rgba(0,0,0,0.5);">
         <img id="videoPreviewImg" src="${dataUrl}" alt="Vídeo ${esc(result.videoTitle)}" style="width:100%;max-width:380px;height:auto;display:block;">
       </div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;">
       <button class="secondary" style="background:#1e3a1e;color:#86efac;border-color:#2e8b57;" onclick="cycleVideoTheme('${videoId}')">
-        🎲 Mudar Estilo (${currentVideoThemeIndex + 1}/${VIDEO_THEMES.length})
+        🎲 Mudar Estilo
       </button>
       <button class="primary" style="background:#2e8b57;" onclick="shareVideoImage('${videoId}')">
         📲 Compartilhar Imagem
